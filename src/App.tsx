@@ -1,0 +1,164 @@
+import { useEffect, useState } from 'react';
+import { Bell, Download, Globe, LayoutDashboard, Shield, Users } from 'lucide-react';
+import { useLionKidsStore } from './store/useLionKidsStore';
+import { ParentsView } from './components/ParentsView';
+import { StaffView } from './components/StaffView';
+import { AdminView } from './components/AdminView';
+import { useI18n } from './i18n/I18nContext';
+import { LOCALE_LABELS, Locale } from './i18n/translations';
+
+type ModuleTab = 'pais' | 'equipe' | 'admin';
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+export function App() {
+  const store = useLionKidsStore();
+  const { locale, setLocale, t } = useI18n();
+  const [activeTab, setActiveTab] = useState<ModuleTab>('pais');
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [notifPermission, setNotifPermission] = useState<NotificationPermission>(
+    typeof Notification !== 'undefined' ? Notification.permission : 'default'
+  );
+
+  const unreadAlertsCount = store.state.alerts.filter((a) => !a.lido).length;
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
+
+  const handleInstallPWA = async () => {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    setInstallPrompt(null);
+  };
+
+  const handleEnableNotifications = async () => {
+    if (typeof Notification === 'undefined') return;
+    const perm = await Notification.requestPermission();
+    setNotifPermission(perm);
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 pb-16">
+      {/* Top Header */}
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <div className="flex items-center gap-3">
+            <img src="/favicon.svg" alt="Lion Kids" className="h-9 w-9 rounded-xl shadow-xs" />
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-base font-black tracking-tight text-slate-900">Lion Kids</h1>
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-800">
+                  PWA • {store.state.church.plano}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500">
+                {store.state.church.nome} • {store.state.church.culto_atual}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {/* Language Switcher */}
+            <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-0.5">
+              <Globe className="ml-1.5 h-3.5 w-3.5 text-slate-400" />
+              {(['pt', 'en', 'es'] as Locale[]).map((loc) => (
+                <button
+                  key={loc}
+                  onClick={() => setLocale(loc)}
+                  className={`rounded-lg px-2 py-1 text-[11px] font-bold transition ${
+                    locale === loc
+                      ? 'bg-slate-900 text-white'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {LOCALE_LABELS[loc]}
+                </button>
+              ))}
+            </div>
+
+            {notifPermission === 'default' && (
+              <button
+                onClick={handleEnableNotifications}
+                className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+              >
+                <Bell className="h-3.5 w-3.5 text-amber-500" />
+                {t('enableAlerts')}
+              </button>
+            )}
+            {installPrompt && (
+              <button
+                onClick={handleInstallPWA}
+                className="flex items-center gap-1.5 rounded-xl bg-amber-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-600"
+              >
+                <Download className="h-3.5 w-3.5" />
+                {t('installApp')}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* 3-Module Switcher */}
+        <div className="mx-auto max-w-5xl px-4 pb-3">
+          <nav className="grid grid-cols-3 gap-2 rounded-2xl bg-slate-100 p-1">
+            <button
+              onClick={() => setActiveTab('pais')}
+              className={`relative flex items-center justify-center gap-2 rounded-xl py-2 text-xs font-bold transition sm:text-sm ${
+                activeTab === 'pais'
+                  ? 'bg-white text-amber-600 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Users className="h-4 w-4" />
+              <span>{t('tabParents')}</span>
+              {unreadAlertsCount > 0 && (
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-black text-white">
+                  {unreadAlertsCount}
+                </span>
+              )}
+            </button>
+            <button
+              onClick={() => setActiveTab('equipe')}
+              className={`flex items-center justify-center gap-2 rounded-xl py-2 text-xs font-bold transition sm:text-sm ${
+                activeTab === 'equipe'
+                  ? 'bg-white text-blue-600 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Shield className="h-4 w-4" />
+              <span>{t('tabStaff')}</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('admin')}
+              className={`flex items-center justify-center gap-2 rounded-xl py-2 text-xs font-bold transition sm:text-sm ${
+                activeTab === 'admin'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <LayoutDashboard className="h-4 w-4" />
+              <span>{t('tabAdmin')}</span>
+            </button>
+          </nav>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="mx-auto max-w-5xl px-4 pt-6">
+        {activeTab === 'pais' && <ParentsView store={store} />}
+        {activeTab === 'equipe' && <StaffView store={store} />}
+        {activeTab === 'admin' && <AdminView store={store} />}
+      </main>
+    </div>
+  );
+}
+
+export default App;

@@ -1,0 +1,18 @@
+{
+  "name": "Lion Kids — Ministério Infantil",
+  "short_name": "Lion Kids",
+  "description": "Sistema PWA de check-in, segurança e gestão para ministério infantil de igrejas.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#f59e0b",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

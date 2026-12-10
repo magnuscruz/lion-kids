@@ -1,5 +1,18 @@
 {
   "name": "lion-kids",
   "compatibility_date": "2026-01-01",
-  "pages_build_output_dir": "dist"
+  "pages_build_output_dir": "dist",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "lion-kids-db",
+      "database_id": "e4f81631-59cd-4469-bc49-5f6654560984"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "PHOTOS",
+      "bucket_name": "lion-kids-photos"
+    }
+  ]
 }

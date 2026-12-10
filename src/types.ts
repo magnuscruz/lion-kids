@@ -88,6 +88,15 @@ export interface RoomAlert {
   created_at: string;
 }
 
+export interface AuthSession {
+  churchId: string;
+  churchName: string;
+  emailOrPhone: string;
+  name: string;
+  role: 'admin' | 'voluntario' | 'pais';
+  familyId?: string;
+}
+
 export interface LionKidsState {
   church: Church;
   families: Family[];

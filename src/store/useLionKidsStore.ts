@@ -234,7 +234,7 @@ function loadState(): LionKidsState {
   }
 }
 
-export function useLionKidsStore() {
+export function useLionKidsStore(churchId: string | null) {
   const [state, setState] = useState<LionKidsState>(loadState);
 
   const persist = useCallback((updater: (prev: LionKidsState) => LionKidsState) => {
@@ -246,10 +246,11 @@ export function useLionKidsStore() {
   }, []);
 
   useEffect(() => {
-    // Sync from Cloudflare D1 if /api/state is available
+    if (!churchId) return;
+    // Sync from Cloudflare D1 only after login for the selected church
     const fetchCloudState = async () => {
       try {
-        const res = await fetch('/api/state?church_id=ch-1');
+        const res = await fetch(`/api/state?church_id=${encodeURIComponent(churchId)}`);
         if (!res.ok) return;
         const cloud = (await res.json()) as LionKidsState;
         if (cloud && cloud.church && cloud.rooms && cloud.rooms.length > 0) {
@@ -263,7 +264,7 @@ export function useLionKidsStore() {
     fetchCloudState();
     const interval = setInterval(fetchCloudState, 15000);
     return () => clearInterval(interval);
-  }, []);
+  }, [churchId]);
 
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {

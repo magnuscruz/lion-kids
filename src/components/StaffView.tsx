@@ -81,7 +81,7 @@ export function StaffView({ store }: { store: LionKidsStore }) {
     window.open(`https://wa.me/${phone}?text=${text}`, '_blank', 'noopener,noreferrer');
   };
 
-  const handleVisitorSubmit = (e: React.FormEvent) => {
+  const handleVisitorSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!visitorForm.guardianName.trim() || !visitorForm.childName.trim()) return;
     const room =
@@ -89,7 +89,7 @@ export function StaffView({ store }: { store: LionKidsStore }) {
       suggestRoomForChild(visitorForm.birthDate);
     if (!room) return;
 
-    const { child, checkin } = quickVisitorCheckin({
+    const { child, checkin } = await quickVisitorCheckin({
       ...visitorForm,
       roomId: room.id,
       volunteerName: 'Portaria',

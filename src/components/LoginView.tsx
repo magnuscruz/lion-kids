@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Globe, Lock, Shield, Users, LayoutDashboard, LogIn } from 'lucide-react';
 import { AuthSession } from '../types';
 import { useI18n } from '../i18n/I18nContext';
@@ -14,7 +14,24 @@ interface LoginViewProps {
 
 export function LoginView({ onLogin }: LoginViewProps) {
   const { locale, setLocale } = useI18n();
+  const [churches, setChurches] = useState(AVAILABLE_CHURCHES);
   const [churchId, setChurchId] = useState(AVAILABLE_CHURCHES[0].id);
+
+  useEffect(() => {
+    fetch('/api/churches')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { churches?: Array<{ id: string; nome: string }> } | null) => {
+        if (data?.churches && data.churches.length > 0) {
+          setChurches(
+            data.churches.map((c) => ({ ...c, adminEmail: 'magnuscruz@gmail.com' }))
+          );
+          setChurchId(data.churches[0].id);
+        }
+      })
+      .catch(() => {
+        // fallback to default list
+      });
+  }, []);
   const [role, setRole] = useState<'pais' | 'voluntario' | 'admin'>('admin');
   const [identifier, setIdentifier] = useState('');
   const [pin, setPin] = useState('');
@@ -22,7 +39,7 @@ export function LoginView({ onLogin }: LoginViewProps) {
   const [loading, setLoading] = useState(false);
 
   const selectedChurch =
-    AVAILABLE_CHURCHES.find((c) => c.id === churchId) || AVAILABLE_CHURCHES[0];
+    churches.find((c) => c.id === churchId) || churches[0];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -116,7 +133,7 @@ export function LoginView({ onLogin }: LoginViewProps) {
               onChange={(e) => setChurchId(e.target.value)}
               className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm font-semibold text-slate-900"
             >
-              {AVAILABLE_CHURCHES.map((c) => (
+              {churches.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.nome}
                 </option>

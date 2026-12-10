@@ -212,9 +212,22 @@ export function App() {
 
       {/* Main Content */}
       <main className="mx-auto max-w-5xl px-4 pt-6">
-        {activeTab === 'pais' && <ParentsView store={store} />}
-        {activeTab === 'equipe' && canSeeStaff && <StaffView store={store} />}
-        {activeTab === 'admin' && canSeeAdmin && <AdminView store={store} />}
+        {store.dbError && (
+          <div className="mb-4 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-rose-800">
+            Erro de conexão com o banco D1 (lion-kids-db): {store.dbError}
+          </div>
+        )}
+        {store.loading ? (
+          <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm font-semibold text-slate-500">
+            Carregando dados de {session.churchName} (lion-kids-db)...
+          </div>
+        ) : (
+          <>
+            {activeTab === 'pais' && <ParentsView store={store} />}
+            {activeTab === 'equipe' && canSeeStaff && <StaffView store={store} />}
+            {activeTab === 'admin' && canSeeAdmin && <AdminView store={store} />}
+          </>
+        )}
       </main>
     </div>
   );

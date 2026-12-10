@@ -12,7 +12,8 @@
   "r2_buckets": [
     {
       "binding": "PHOTOS",
-      "bucket_name": "lion-kids-photos"
+      "bucket_name": "lion-kids-photos",
+      "jurisdiction": "eu"
     }
   ]
 }

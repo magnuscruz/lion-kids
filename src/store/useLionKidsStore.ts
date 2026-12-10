@@ -9,10 +9,23 @@ import {
   LionKidsState,
   Room,
   RoomAlert,
+  Volunteer,
 } from '../types';
 import { calculateAgeInMonths, generateSecurityCode } from '../utils/thermalPrint';
 
-const STORAGE_KEY = 'lion_kids_state_v3';
+const STORAGE_KEY = 'lion_kids_state_v4';
+
+async function syncApi(url: string, method: string, body?: unknown) {
+  try {
+    await fetch(url, {
+      method,
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    // Offline or local dev without Pages Functions
+  }
+}
 
 export const SEED_STATE: LionKidsState = {
   church: {
@@ -72,6 +85,24 @@ export const SEED_STATE: LionKidsState = {
       telefone: '5511977776666',
       documento: 'RG 50.111.222-9',
       papel: 'mae',
+    },
+  ],
+  volunteers: [
+    {
+      id: 'vol-1',
+      church_id: 'ch-1',
+      nome: 'Magnus Cruz',
+      telefone: '351910000001',
+      documento: 'Admin',
+      papel: 'admin',
+    },
+    {
+      id: 'vol-2',
+      church_id: 'ch-1',
+      nome: 'Tia Carol (Berçário)',
+      telefone: '351910000002',
+      documento: 'CC 12345678',
+      papel: 'voluntario',
     },
   ],
   children: [
@@ -215,6 +246,26 @@ export function useLionKidsStore() {
   }, []);
 
   useEffect(() => {
+    // Sync from Cloudflare D1 if /api/state is available
+    const fetchCloudState = async () => {
+      try {
+        const res = await fetch('/api/state?church_id=ch-1');
+        if (!res.ok) return;
+        const cloud = (await res.json()) as LionKidsState;
+        if (cloud && cloud.church && cloud.rooms && cloud.rooms.length > 0) {
+          setState(cloud);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(cloud));
+        }
+      } catch {
+        // Running locally without D1
+      }
+    };
+    fetchCloudState();
+    const interval = setInterval(fetchCloudState, 15000);
+    return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.key === STORAGE_KEY && e.newValue) {
         try {
@@ -243,6 +294,7 @@ export function useLionKidsStore() {
     (child: Omit<Child, 'id'>) => {
       const newChild: Child = { ...child, id: `kid-${Date.now()}` };
       persist((prev) => ({ ...prev, children: [...prev.children, newChild] }));
+      syncApi('/api/children', 'POST', newChild);
       return newChild;
     },
     [persist]
@@ -256,6 +308,7 @@ export function useLionKidsStore() {
         church_id: state.church.id,
       };
       persist((prev) => ({ ...prev, guardians: [...prev.guardians, newGuardian] }));
+      syncApi('/api/users', 'POST', newGuardian);
       return newGuardian;
     },
     [persist, state.church.id]
@@ -267,6 +320,32 @@ export function useLionKidsStore() {
         ...prev,
         guardians: prev.guardians.filter((g) => g.id !== guardianId),
       }));
+      syncApi(`/api/users?id=${encodeURIComponent(guardianId)}`, 'DELETE');
+    },
+    [persist]
+  );
+
+  const addVolunteer = useCallback(
+    (volunteer: Omit<Volunteer, 'id' | 'church_id'>) => {
+      const newVol: Volunteer = {
+        ...volunteer,
+        id: `vol-${Date.now()}`,
+        church_id: state.church.id,
+      };
+      persist((prev) => ({ ...prev, volunteers: [newVol, ...(prev.volunteers || [])] }));
+      syncApi('/api/users', 'POST', newVol);
+      return newVol;
+    },
+    [persist, state.church.id]
+  );
+
+  const removeVolunteer = useCallback(
+    (volunteerId: string) => {
+      persist((prev) => ({
+        ...prev,
+        volunteers: (prev.volunteers || []).filter((v) => v.id !== volunteerId),
+      }));
+      syncApi(`/api/users?id=${encodeURIComponent(volunteerId)}`, 'DELETE');
     },
     [persist]
   );
@@ -293,6 +372,7 @@ export function useLionKidsStore() {
         data_hora_entrada: new Date().toISOString(),
       };
       persist((prev) => ({ ...prev, checkins: [newCheckin, ...prev.checkins] }));
+      syncApi('/api/checkins', 'POST', { checkin: newCheckin });
       return newCheckin;
     },
     [persist, state.checkins, state.church.id]
@@ -300,24 +380,27 @@ export function useLionKidsStore() {
 
   const confirmEntry = useCallback(
     (checkinId: string, volunteerName: string) => {
+      let updatedBy = volunteerName;
       persist((prev) => ({
         ...prev,
-        checkins: prev.checkins.map((c) =>
-          c.id === checkinId
-            ? {
-                ...c,
-                status: 'em_sala',
-                checkin_por: `${c.checkin_por} → Confirmado por ${volunteerName}`,
-              }
-            : c
-        ),
+        checkins: prev.checkins.map((c) => {
+          if (c.id !== checkinId) return c;
+          updatedBy = `${c.checkin_por} → Confirmado por ${volunteerName}`;
+          return { ...c, status: 'em_sala', checkin_por: updatedBy };
+        }),
       }));
+      syncApi('/api/checkins', 'PATCH', {
+        id: checkinId,
+        status: 'em_sala',
+        checkin_por: updatedBy,
+      });
     },
     [persist]
   );
 
   const completeCheckout = useCallback(
     (checkinId: string, checkoutPor: string) => {
+      const now = new Date().toISOString();
       persist((prev) => ({
         ...prev,
         checkins: prev.checkins.map((c) =>
@@ -326,11 +409,17 @@ export function useLionKidsStore() {
                 ...c,
                 status: 'finalizado',
                 checkout_por: checkoutPor,
-                data_hora_saida: new Date().toISOString(),
+                data_hora_saida: now,
               }
             : c
         ),
       }));
+      syncApi('/api/checkins', 'PATCH', {
+        id: checkinId,
+        status: 'finalizado',
+        checkout_por: checkoutPor,
+        data_hora_saida: now,
+      });
     },
     [persist]
   );
@@ -343,6 +432,7 @@ export function useLionKidsStore() {
       childName: string;
       birthDate: string;
       allergies: string;
+      foto_url?: string;
       roomId: string;
       volunteerName: string;
     }) => {
@@ -373,6 +463,7 @@ export function useLionKidsStore() {
         data_nascimento: payload.birthDate,
         alergias: payload.allergies,
         observacoes_medicas: 'Cadastro rápido de visitante na portaria.',
+        foto_url: payload.foto_url,
       };
 
       const activeCodes = state.checkins
@@ -397,6 +488,13 @@ export function useLionKidsStore() {
         checkins: [newCheckin, ...prev.checkins],
       }));
 
+      syncApi('/api/checkins', 'POST', {
+        family: newFamily,
+        guardian: newGuardian,
+        child: newChild,
+        checkin: newCheckin,
+      });
+
       return { child: newChild, checkin: newCheckin };
     },
     [persist, state.checkins, state.church.id]
@@ -416,6 +514,7 @@ export function useLionKidsStore() {
         created_at: new Date().toISOString(),
       };
       persist((prev) => ({ ...prev, alerts: [newAlert, ...prev.alerts] }));
+      syncApi('/api/alerts', 'POST', newAlert);
       return newAlert;
     },
     [persist]
@@ -427,6 +526,7 @@ export function useLionKidsStore() {
         ...prev,
         alerts: prev.alerts.map((a) => (a.id === alertId ? { ...a, lido: true } : a)),
       }));
+      syncApi('/api/alerts', 'PATCH', { id: alertId, lido: true });
     },
     [persist]
   );
@@ -435,6 +535,7 @@ export function useLionKidsStore() {
     (room: Omit<Room, 'id' | 'church_id'>) => {
       const newRoom: Room = { ...room, id: `room-${Date.now()}`, church_id: state.church.id };
       persist((prev) => ({ ...prev, rooms: [...prev.rooms, newRoom] }));
+      syncApi('/api/rooms', 'POST', newRoom);
     },
     [persist, state.church.id]
   );
@@ -442,6 +543,7 @@ export function useLionKidsStore() {
   const deleteRoom = useCallback(
     (roomId: string) => {
       persist((prev) => ({ ...prev, rooms: prev.rooms.filter((r) => r.id !== roomId) }));
+      syncApi(`/api/rooms?id=${encodeURIComponent(roomId)}`, 'DELETE');
     },
     [persist]
   );
@@ -449,8 +551,9 @@ export function useLionKidsStore() {
   const updateChurch = useCallback(
     (patch: Partial<Church>) => {
       persist((prev) => ({ ...prev, church: { ...prev.church, ...patch } }));
+      syncApi('/api/church', 'PATCH', { id: state.church.id, ...patch });
     },
-    [persist]
+    [persist, state.church.id]
   );
 
   const resetDemoData = useCallback(() => {
@@ -464,6 +567,8 @@ export function useLionKidsStore() {
     addChild,
     addGuardian,
     removeGuardian,
+    addVolunteer,
+    removeVolunteer,
     createCheckin,
     confirmEntry,
     completeCheckout,

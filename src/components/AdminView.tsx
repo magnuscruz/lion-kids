@@ -1,11 +1,40 @@
 import { useState } from 'react';
-import { BarChart3, Download, Plus, RotateCcw, Settings, Trash2, Users } from 'lucide-react';
+import { BarChart3, Download, Plus, RotateCcw, Settings, ShieldCheck, Trash2, Users } from 'lucide-react';
 import { LionKidsStore } from '../store/useLionKidsStore';
 import { useI18n } from '../i18n/I18nContext';
+import { PhotoPicker } from './PhotoPicker';
 
 export function AdminView({ store }: { store: LionKidsStore }) {
   const { t } = useI18n();
-  const { state, addRoom, deleteRoom, updateChurch, resetDemoData } = store;
+  const { state, addRoom, deleteRoom, addVolunteer, removeVolunteer, updateChurch, resetDemoData } =
+    store;
+
+  const [volForm, setVolForm] = useState<{
+    nome: string;
+    telefone: string;
+    documento: string;
+    foto_url: string;
+    papel: 'voluntario' | 'admin';
+  }>({
+    nome: '',
+    telefone: '',
+    documento: '',
+    foto_url: '',
+    papel: 'voluntario',
+  });
+
+  const handleAddVolunteer = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!volForm.nome.trim()) return;
+    addVolunteer({
+      nome: volForm.nome.trim(),
+      telefone: volForm.telefone.trim(),
+      documento: volForm.documento.trim(),
+      foto_url: volForm.foto_url || undefined,
+      papel: volForm.papel,
+    });
+    setVolForm({ nome: '', telefone: '', documento: '', foto_url: '', papel: 'voluntario' });
+  };
 
   const [roomForm, setRoomForm] = useState({
     nome: '',
@@ -168,6 +197,94 @@ export function AdminView({ store }: { store: LionKidsStore }) {
             <Plus className="h-4 w-4" />
             Criar Sala
           </button>
+        </form>
+      </section>
+
+      {/* Volunteers Management */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        <h2 className="mb-4 flex items-center gap-2 text-base font-bold text-slate-900">
+          <ShieldCheck className="h-5 w-5 text-emerald-600" />
+          Voluntários & Equipe ({(state.volunteers || []).length})
+        </h2>
+
+        <div className="mb-4 grid gap-2 sm:grid-cols-2">
+          {(state.volunteers || []).map((vol) => (
+            <div
+              key={vol.id}
+              className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3"
+            >
+              <div className="flex items-center gap-3">
+                {vol.foto_url ? (
+                  <img
+                    src={vol.foto_url}
+                    alt={vol.nome}
+                    className="h-10 w-10 rounded-full border border-slate-200 object-cover"
+                  />
+                ) : (
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-500">
+                    {vol.nome.slice(0, 2).toUpperCase()}
+                  </div>
+                )}
+                <div>
+                  <p className="text-sm font-bold text-slate-900">
+                    {vol.nome}{' '}
+                    <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-slate-600">
+                      {vol.papel}
+                    </span>
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {vol.telefone} {vol.documento ? `• ${vol.documento}` : ''}
+                  </p>
+                </div>
+              </div>
+              {vol.papel !== 'admin' && (
+                <button
+                  onClick={() => removeVolunteer(vol.id)}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+
+        <form onSubmit={handleAddVolunteer} className="grid gap-2 border-t border-slate-100 pt-4 sm:grid-cols-3">
+          <input
+            required
+            placeholder="Nome do voluntário"
+            value={volForm.nome}
+            onChange={(e) => setVolForm({ ...volForm, nome: e.target.value })}
+            className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
+          />
+          <input
+            required
+            placeholder="WhatsApp (ex: 351912345678)"
+            value={volForm.telefone}
+            onChange={(e) => setVolForm({ ...volForm, telefone: e.target.value })}
+            className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
+          />
+          <input
+            placeholder="Documento / CC (opcional)"
+            value={volForm.documento}
+            onChange={(e) => setVolForm({ ...volForm, documento: e.target.value })}
+            className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
+          />
+          <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-3">
+            <PhotoPicker
+              value={volForm.foto_url}
+              onChange={(url) => setVolForm({ ...volForm, foto_url: url })}
+              churchId={state.church.id}
+              label="Foto do voluntário"
+            />
+            <button
+              type="submit"
+              className="flex items-center gap-1 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+            >
+              <Plus className="h-4 w-4" />
+              Cadastrar Voluntário
+            </button>
+          </div>
         </form>
       </section>
 

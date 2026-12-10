@@ -14,6 +14,7 @@ import { LionKidsStore } from '../store/useLionKidsStore';
 import { formatAge } from '../utils/thermalPrint';
 import { Guardian } from '../types';
 import { useI18n } from '../i18n/I18nContext';
+import { PhotoPicker } from './PhotoPicker';
 
 export function ParentsView({ store }: { store: LionKidsStore }) {
   const { t } = useI18n();
@@ -29,17 +30,20 @@ export function ParentsView({ store }: { store: LionKidsStore }) {
     data_nascimento: '2022-01-15',
     alergias: '',
     observacoes_medicas: '',
+    foto_url: '',
   });
 
   const [guardianForm, setGuardianForm] = useState<{
     nome: string;
     telefone: string;
     documento: string;
+    foto_url: string;
     papel: Guardian['papel'];
   }>({
     nome: '',
     telefone: '',
     documento: '',
+    foto_url: '',
     papel: 'autorizado',
   });
 
@@ -62,8 +66,15 @@ export function ParentsView({ store }: { store: LionKidsStore }) {
       data_nascimento: childForm.data_nascimento,
       alergias: childForm.alergias.trim(),
       observacoes_medicas: childForm.observacoes_medicas.trim(),
+      foto_url: childForm.foto_url || undefined,
     });
-    setChildForm({ nome: '', data_nascimento: '2022-01-15', alergias: '', observacoes_medicas: '' });
+    setChildForm({
+      nome: '',
+      data_nascimento: '2022-01-15',
+      alergias: '',
+      observacoes_medicas: '',
+      foto_url: '',
+    });
     setShowAddChild(false);
   };
 
@@ -75,9 +86,10 @@ export function ParentsView({ store }: { store: LionKidsStore }) {
       nome: guardianForm.nome.trim(),
       telefone: guardianForm.telefone.trim(),
       documento: guardianForm.documento.trim(),
+      foto_url: guardianForm.foto_url || undefined,
       papel: guardianForm.papel,
     });
-    setGuardianForm({ nome: '', telefone: '', documento: '', papel: 'autorizado' });
+    setGuardianForm({ nome: '', telefone: '', documento: '', foto_url: '', papel: 'autorizado' });
     setShowAddGuardian(false);
   };
 
@@ -257,20 +269,28 @@ export function ParentsView({ store }: { store: LionKidsStore }) {
               }
               className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
             />
-            <div className="flex justify-end gap-2 sm:col-span-2">
-              <button
-                type="button"
-                onClick={() => setShowAddChild(false)}
-                className="rounded-xl px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100"
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                className="rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-white hover:bg-amber-600"
-              >
-                Salvar Criança
-              </button>
+            <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2">
+              <PhotoPicker
+                value={childForm.foto_url}
+                onChange={(url) => setChildForm({ ...childForm, foto_url: url })}
+                churchId={state.church.id}
+                label="Foto da criança"
+              />
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddChild(false)}
+                  className="rounded-xl px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-white hover:bg-amber-600"
+                >
+                  Salvar Criança
+                </button>
+              </div>
             </div>
           </form>
         )}
@@ -285,7 +305,14 @@ export function ParentsView({ store }: { store: LionKidsStore }) {
                 className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 p-4"
               >
                 <div>
-                  <div className="flex items-start justify-between">
+                  <div className="flex items-center gap-3">
+                    {child.foto_url && (
+                      <img
+                        src={child.foto_url}
+                        alt={child.nome}
+                        className="h-11 w-11 shrink-0 rounded-full border border-slate-200 object-cover"
+                      />
+                    )}
                     <div>
                       <h3 className="font-bold text-slate-900">{child.nome}</h3>
                       <p className="text-xs text-slate-500">
@@ -376,20 +403,28 @@ export function ParentsView({ store }: { store: LionKidsStore }) {
               <option value="avo">Avô / Avó</option>
               <option value="autorizado">Outro Autorizado</option>
             </select>
-            <div className="flex justify-end gap-2 sm:col-span-2">
-              <button
-                type="button"
-                onClick={() => setShowAddGuardian(false)}
-                className="rounded-xl px-3 py-2 text-xs font-semibold text-slate-600"
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700"
-              >
-                Salvar Autorizado
-              </button>
+            <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2">
+              <PhotoPicker
+                value={guardianForm.foto_url}
+                onChange={(url) => setGuardianForm({ ...guardianForm, foto_url: url })}
+                churchId={state.church.id}
+                label="Foto"
+              />
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddGuardian(false)}
+                  className="rounded-xl px-3 py-2 text-xs font-semibold text-slate-600"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+                >
+                  Salvar Autorizado
+                </button>
+              </div>
             </div>
           </form>
         )}

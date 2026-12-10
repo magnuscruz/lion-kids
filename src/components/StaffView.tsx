@@ -14,6 +14,7 @@ import { AlertType, Checkin, Child, Room } from '../types';
 import { formatAge } from '../utils/thermalPrint';
 import { ThermalLabelModal } from './ThermalLabelModal';
 import { useI18n } from '../i18n/I18nContext';
+import { PhotoPicker } from './PhotoPicker';
 
 export function StaffView({ store }: { store: LionKidsStore }) {
   const { t } = useI18n();
@@ -46,6 +47,7 @@ export function StaffView({ store }: { store: LionKidsStore }) {
     childName: '',
     birthDate: '2021-05-10',
     allergies: '',
+    foto_url: '',
     roomId: state.rooms[1]?.id || state.rooms[0]?.id || '',
   });
 
@@ -100,6 +102,7 @@ export function StaffView({ store }: { store: LionKidsStore }) {
       childName: '',
       birthDate: '2021-05-10',
       allergies: '',
+      foto_url: '',
       roomId: state.rooms[1]?.id || state.rooms[0]?.id || '',
     });
     setPrintTarget({ child, room, checkin });
@@ -219,6 +222,14 @@ export function StaffView({ store }: { store: LionKidsStore }) {
               onChange={(e) => setVisitorForm({ ...visitorForm, allergies: e.target.value })}
               className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm sm:col-span-2"
             />
+            <div className="sm:col-span-2">
+              <PhotoPicker
+                value={visitorForm.foto_url}
+                onChange={(url) => setVisitorForm({ ...visitorForm, foto_url: url })}
+                churchId={state.church.id}
+                label="Foto da criança"
+              />
+            </div>
           </div>
 
           <button
@@ -279,6 +290,13 @@ export function StaffView({ store }: { store: LionKidsStore }) {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
+                        {child.foto_url && (
+                          <img
+                            src={child.foto_url}
+                            alt={child.nome}
+                            className="h-9 w-9 shrink-0 rounded-full border border-slate-200 object-cover"
+                          />
+                        )}
                         <span className="rounded-lg bg-slate-900 px-2.5 py-0.5 font-mono text-sm font-black text-amber-400">
                           {chk.codigo_seguranca}
                         </span>

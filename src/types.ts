@@ -29,6 +29,16 @@ export interface Guardian {
   papel: Exclude<UserRole, 'voluntario' | 'admin'>;
 }
 
+export interface Volunteer {
+  id: string;
+  church_id: string;
+  nome: string;
+  telefone: string;
+  documento: string;
+  foto_url?: string;
+  papel: 'voluntario' | 'admin';
+}
+
 export interface Child {
   id: string;
   family_id: string;
@@ -82,6 +92,7 @@ export interface LionKidsState {
   church: Church;
   families: Family[];
   guardians: Guardian[];
+  volunteers: Volunteer[];
   children: Child[];
   rooms: Room[];
   checkins: Checkin[];

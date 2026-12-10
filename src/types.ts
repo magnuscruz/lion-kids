@@ -3,6 +3,7 @@ export type ChurchPlan = 'starter' | 'pro' | 'enterprise';
 export interface Church {
   id: string;
   nome: string;
+  admin_email: string;
   logo_url?: string;
   plano: ChurchPlan;
   culto_atual: string;

@@ -12,12 +12,13 @@ import {
 } from '../types';
 import { calculateAgeInMonths, generateSecurityCode } from '../utils/thermalPrint';
 
-const STORAGE_KEY = 'lion_kids_state_v2';
+const STORAGE_KEY = 'lion_kids_state_v3';
 
 export const SEED_STATE: LionKidsState = {
   church: {
     id: 'ch-1',
     nome: 'Casa do Leão Coimbra',
+    admin_email: 'magnuscruz@gmail.com',
     plano: 'pro',
     culto_atual: 'Culto de Domingo — 10h30',
   },

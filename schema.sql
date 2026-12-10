@@ -3,9 +3,10 @@
 CREATE TABLE IF NOT EXISTS churches (
   id TEXT PRIMARY KEY,
   nome TEXT NOT NULL,
+  admin_email TEXT NOT NULL,
   logo_url TEXT,
   plano TEXT NOT NULL DEFAULT 'starter' CHECK (plano IN ('starter', 'pro', 'enterprise')),
-  culto_atual TEXT NOT NULL DEFAULT 'Culto de Domingo - 18h',
+  culto_atual TEXT NOT NULL DEFAULT 'Culto de Domingo - 10h30',
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

@@ -250,9 +250,11 @@ export function AdminView({ store }: { store: LionKidsStore }) {
           </button>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-3">
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-600">Nome da Igreja</label>
+            <label className="mb-1 block text-xs font-bold text-slate-600">
+              {t('churchNameLabel')}
+            </label>
             <input
               value={state.church.nome}
               onChange={(e) => updateChurch({ nome: e.target.value })}
@@ -260,7 +262,20 @@ export function AdminView({ store }: { store: LionKidsStore }) {
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-600">Culto Atual</label>
+            <label className="mb-1 block text-xs font-bold text-slate-600">
+              {t('adminEmailLabel')}
+            </label>
+            <input
+              type="email"
+              value={state.church.admin_email}
+              onChange={(e) => updateChurch({ admin_email: e.target.value })}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-600">
+              {t('currentServiceLabel')}
+            </label>
             <input
               value={state.church.culto_atual}
               onChange={(e) => updateChurch({ culto_atual: e.target.value })}

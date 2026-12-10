@@ -117,6 +117,7 @@ export const translations = {
     churchSettings: 'Configurações da Igreja',
     resetDemo: 'Restaurar Dados Demo',
     churchNameLabel: 'Nome da Igreja',
+    adminEmailLabel: 'E-mail do Administrador',
     currentServiceLabel: 'Culto Atual',
   },
 
@@ -230,6 +231,7 @@ export const translations = {
     churchSettings: 'Church Settings',
     resetDemo: 'Reset Demo Data',
     churchNameLabel: 'Church Name',
+    adminEmailLabel: 'Admin Email',
     currentServiceLabel: 'Current Service',
   },
 
@@ -343,6 +345,7 @@ export const translations = {
     churchSettings: 'Configuración de la Iglesia',
     resetDemo: 'Restaurar Datos Demo',
     churchNameLabel: 'Nombre de la Iglesia',
+    adminEmailLabel: 'Correo del Administrador',
     currentServiceLabel: 'Culto Actual',
   },
 } as const;

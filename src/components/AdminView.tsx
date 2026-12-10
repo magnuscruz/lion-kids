@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { BarChart3, Download, Plus, RotateCcw, Settings, ShieldCheck, Trash2, Users } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { BarChart3, CheckCircle2, Download, Plus, RotateCcw, Settings, ShieldCheck, Trash2, UserCheck, Users, XCircle } from 'lucide-react';
 import { LionKidsStore } from '../store/useLionKidsStore';
 import { useI18n } from '../i18n/I18nContext';
 import { PhotoPicker } from './PhotoPicker';
@@ -8,6 +8,45 @@ export function AdminView({ store }: { store: LionKidsStore }) {
   const { t } = useI18n();
   const { state, addRoom, deleteRoom, addVolunteer, removeVolunteer, updateChurch, refresh } =
     store;
+
+  const [accessRequests, setAccessRequests] = useState<
+    Array<{
+      id: string;
+      nome: string;
+      email: string;
+      telefone: string;
+      role: string;
+      status: string;
+    }>
+  >([]);
+  const [roleDraft, setRoleDraft] = useState<Record<string, 'pais' | 'voluntario' | 'admin'>>({});
+
+  const loadAccessRequests = async () => {
+    if (!state.church.id) return;
+    try {
+      const res = await fetch(`/api/access?church_id=${encodeURIComponent(state.church.id)}`);
+      if (res.ok) {
+        const data = (await res.json()) as { requests: typeof accessRequests };
+        setAccessRequests(data.requests || []);
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  useEffect(() => {
+    loadAccessRequests();
+  }, [state.church.id]);
+
+  const handleReviewAccess = async (id: string, status: 'aprovado' | 'recusado') => {
+    const role = roleDraft[id] || 'pais';
+    await fetch('/api/access', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, status, role: status === 'aprovado' ? role : undefined }),
+    });
+    loadAccessRequests();
+  };
 
   const [volForm, setVolForm] = useState<{
     nome: string;
@@ -198,6 +237,90 @@ export function AdminView({ store }: { store: LionKidsStore }) {
             Criar Sala
           </button>
         </form>
+      </section>
+
+      {/* Access Approvals */}
+      <section className="rounded-2xl border border-amber-200 bg-white p-5 shadow-xs">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+            <UserCheck className="h-5 w-5 text-amber-500" />
+            Solicitações de Acesso ({accessRequests.filter((r) => r.status === 'pendente').length}{' '}
+            pendentes)
+          </h2>
+          <button
+            onClick={loadAccessRequests}
+            className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+          >
+            Atualizar
+          </button>
+        </div>
+
+        {accessRequests.length === 0 ? (
+          <p className="text-xs text-slate-500">
+            Nenhuma solicitação de acesso ainda. Novos utilizadores podem solicitar acesso na tela
+            de login.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {accessRequests.map((req) => (
+              <div
+                key={req.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3"
+              >
+                <div>
+                  <p className="text-sm font-bold text-slate-900">
+                    {req.nome}{' '}
+                    <span
+                      className={`ml-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                        req.status === 'aprovado'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : req.status === 'recusado'
+                            ? 'bg-rose-100 text-rose-800'
+                            : 'bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      {req.status} {req.role !== 'pendente' ? `• ${req.role}` : ''}
+                    </span>
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {req.email} {req.telefone ? `• ${req.telefone}` : ''}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <select
+                    value={roleDraft[req.id] || (req.role !== 'pendente' ? req.role : 'pais')}
+                    onChange={(e) =>
+                      setRoleDraft({
+                        ...roleDraft,
+                        [req.id]: e.target.value as 'pais' | 'voluntario' | 'admin',
+                      })
+                    }
+                    className="rounded-lg border border-slate-300 bg-slate-50 px-2 py-1.5 text-xs font-semibold"
+                  >
+                    <option value="pais">Pais</option>
+                    <option value="voluntario">Voluntário / Equipe</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                  <button
+                    onClick={() => handleReviewAccess(req.id, 'aprovado')}
+                    className="flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Aprovar
+                  </button>
+                  <button
+                    onClick={() => handleReviewAccess(req.id, 'recusado')}
+                    className="flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100"
+                  >
+                    <XCircle className="h-3.5 w-3.5" />
+                    Recusar
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Volunteers Management */}

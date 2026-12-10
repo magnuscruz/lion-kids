@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Globe, Lock, Shield, Users, LayoutDashboard, LogIn, Mail, KeyRound } from 'lucide-react';
+import { Globe, Lock, LogIn, Mail, KeyRound, UserPlus } from 'lucide-react';
 import { AuthSession } from '../types';
 import { useI18n } from '../i18n/I18nContext';
 import { LOCALE_LABELS, Locale } from '../i18n/translations';
@@ -14,15 +14,25 @@ interface LoginViewProps {
 
 export function LoginView({ onLogin }: LoginViewProps) {
   const { locale, setLocale } = useI18n();
+  const [mode, setMode] = useState<'login' | 'register'>('login');
   const [churches, setChurches] = useState(AVAILABLE_CHURCHES);
   const [churchId, setChurchId] = useState(AVAILABLE_CHURCHES[0].id);
-  const [role, setRole] = useState<'pais' | 'voluntario' | 'admin'>('admin');
+
+  // Login fields
   const [identifier, setIdentifier] = useState('');
   const [pin, setPin] = useState('');
   const [use2FA, setUse2FA] = useState(true);
   const [otpStep, setOtpStep] = useState(false);
   const [otpCode, setOtpCode] = useState('');
   const [otpInfo, setOtpInfo] = useState('');
+
+  // Register (Request Access) fields
+  const [regName, setRegName] = useState('');
+  const [regEmail, setRegEmail] = useState('');
+  const [regPhone, setRegPhone] = useState('');
+  const [regPin, setRegPin] = useState('');
+  const [regSuccess, setRegSuccess] = useState('');
+
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -42,6 +52,43 @@ export function LoginView({ onLogin }: LoginViewProps) {
 
   const selectedChurch = churches.find((c) => c.id === churchId) || churches[0];
 
+  const handleRequestAccess = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setRegSuccess('');
+    setLoading(true);
+    try {
+      const res = await fetch('/api/access', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          church_id: churchId,
+          nome: regName.trim(),
+          email: regEmail.trim(),
+          telefone: regPhone.trim(),
+          pin: regPin.trim(),
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
+      if (res.ok) {
+        setRegSuccess(
+          data.message ||
+            'Solicitação enviada! Aguarde o administrador autorizar e atribuir seu perfil.'
+        );
+        setRegName('');
+        setRegEmail('');
+        setRegPhone('');
+        setRegPin('');
+        return;
+      }
+      setError(data.error || 'Erro ao solicitar acesso.');
+    } catch {
+      setError('Erro de conexão com o servidor.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleVerify2FA = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -53,7 +100,6 @@ export function LoginView({ onLogin }: LoginViewProps) {
         body: JSON.stringify({
           action: 'verify',
           church_id: churchId,
-          role,
           email: identifier.trim(),
           code: otpCode.trim(),
         }),
@@ -80,15 +126,13 @@ export function LoginView({ onLogin }: LoginViewProps) {
     setLoading(true);
 
     try {
-      // Optional Email 2FA flow
-      if (use2FA && identifier.includes('@')) {
+      if (use2FA) {
         const res = await fetch('/api/auth-2fa', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             action: 'send',
             church_id: churchId,
-            role,
             email: identifier.trim(),
           }),
         });
@@ -116,7 +160,6 @@ export function LoginView({ onLogin }: LoginViewProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           church_id: churchId,
-          role,
           identifier: identifier.trim(),
           pin: pin.trim(),
         }),
@@ -128,42 +171,20 @@ export function LoginView({ onLogin }: LoginViewProps) {
         return;
       }
 
-      if (res.status !== 503 && res.status !== 404) {
-        const errData = (await res.json().catch(() => ({}))) as { error?: string };
-        setError(errData.error || 'Credenciais inválidas.');
-        return;
-      }
+      const errData = (await res.json().catch(() => ({}))) as { error?: string };
+      setError(errData.error || 'Credenciais inválidas.');
     } catch {
-      // Fallback for local dev without Cloudflare Pages Functions
+      setError('Erro de conexão com o servidor.');
     } finally {
       setLoading(false);
     }
-
-    // Local/offline fallback validation
-    const idLower = identifier.trim().toLowerCase();
-    if (role === 'admin' && idLower !== selectedChurch.adminEmail.toLowerCase()) {
-      setError('E-mail de administrador não autorizado para esta igreja.');
-      return;
-    }
-    if (pin.trim().length < 4) {
-      setError('Informe um PIN de pelo menos 4 dígitos.');
-      return;
-    }
-
-    onLogin({
-      churchId: selectedChurch.id,
-      churchName: selectedChurch.nome,
-      emailOrPhone: identifier.trim(),
-      name: role === 'admin' ? 'Magnus Cruz (Admin)' : identifier.trim(),
-      role,
-    });
   };
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 py-10">
       <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-7 shadow-lg">
         {/* Top bar: Brand + Language */}
-        <div className="mb-6 flex items-center justify-between">
+        <div className="mb-5 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <img src="/favicon.svg" alt="Lion Kids" className="h-10 w-10 rounded-xl shadow-xs" />
             <div>
@@ -188,7 +209,106 @@ export function LoginView({ onLogin }: LoginViewProps) {
           </div>
         </div>
 
-        {otpStep ? (
+        {/* Mode switcher: Entrar vs Solicitar Acesso */}
+        {!otpStep && (
+          <div className="mb-5 grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setMode('login');
+                setError('');
+                setRegSuccess('');
+              }}
+              className={`rounded-lg py-2 text-xs font-bold transition ${
+                mode === 'login' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+              }`}
+            >
+              Entrar
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('register');
+                setError('');
+                setRegSuccess('');
+              }}
+              className={`rounded-lg py-2 text-xs font-bold transition ${
+                mode === 'register' ? 'bg-white text-amber-600 shadow-xs' : 'text-slate-600'
+              }`}
+            >
+              Solicitar Acesso
+            </button>
+          </div>
+        )}
+
+        {mode === 'register' ? (
+          <form onSubmit={handleRequestAccess} className="space-y-3.5">
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-600">Igreja</label>
+              <select
+                value={churchId}
+                onChange={(e) => setChurchId(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm font-semibold text-slate-900"
+              >
+                {churches.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nome}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <input
+              required
+              placeholder="Nome completo"
+              value={regName}
+              onChange={(e) => setRegName(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+            />
+            <input
+              required
+              type="email"
+              placeholder="Seu e-mail"
+              value={regEmail}
+              onChange={(e) => setRegEmail(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+            />
+            <input
+              placeholder="WhatsApp (ex: 351912345678)"
+              value={regPhone}
+              onChange={(e) => setRegPhone(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+            />
+            <input
+              required
+              type="password"
+              minLength={4}
+              placeholder="Crie um PIN / Senha (mín. 4 dígitos)"
+              value={regPin}
+              onChange={(e) => setRegPin(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+            />
+
+            {error && (
+              <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">
+                {error}
+              </p>
+            )}
+            {regSuccess && (
+              <p className="rounded-xl bg-emerald-50 px-3 py-2.5 text-xs font-bold text-emerald-800">
+                {regSuccess}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 py-3 text-sm font-bold text-white hover:bg-amber-600 disabled:opacity-60"
+            >
+              <UserPlus className="h-4 w-4" />
+              {loading ? 'Enviando...' : 'Solicitar Acesso ao Administrador'}
+            </button>
+          </form>
+        ) : otpStep ? (
           <form onSubmit={handleVerify2FA} className="space-y-4">
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
               <p className="font-bold">Verificação em Duas Etapas (2FA)</p>
@@ -242,7 +362,6 @@ export function LoginView({ onLogin }: LoginViewProps) {
           </form>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Church selector (multi-tenant SaaS) */}
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-600">Igreja</label>
               <select
@@ -258,72 +377,38 @@ export function LoginView({ onLogin }: LoginViewProps) {
               </select>
             </div>
 
-            {/* Role selector */}
             <div>
-              <label className="mb-1.5 block text-xs font-bold text-slate-600">
-                Perfil de Acesso
-              </label>
-              <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-100 p-1">
-                {(
-                  [
-                    ['pais', 'Pais', Users],
-                    ['voluntario', 'Equipe', Shield],
-                    ['admin', 'Admin', LayoutDashboard],
-                  ] as const
-                ).map(([r, label, Icon]) => (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => {
-                      setRole(r);
-                      setError('');
-                    }}
-                    className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
-                      role === r ? 'bg-white text-amber-600 shadow-xs' : 'text-slate-600'
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600">
-                {role === 'admin' ? 'E-mail do Administrador' : 'E-mail ou WhatsApp'}
-              </label>
+              <label className="mb-1 block text-xs font-bold text-slate-600">E-mail</label>
               <input
                 required
-                type={role === 'admin' ? 'email' : 'text'}
+                type="email"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                placeholder={
-                  role === 'admin' ? 'magnuscruz@gmail.com' : 'Ex: seu@email.com ou 351912345678'
-                }
+                placeholder="magnuscruz@gmail.com"
                 className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
               />
             </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600">
-                PIN / Senha de Acesso
-              </label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  required={!use2FA}
-                  type="password"
-                  minLength={4}
-                  value={pin}
-                  onChange={(e) => setPin(e.target.value)}
-                  placeholder="••••"
-                  className="w-full rounded-xl border border-slate-300 py-2.5 pl-9 pr-3 text-sm"
-                />
+            {!use2FA && (
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-600">
+                  PIN / Senha de Acesso
+                </label>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    required
+                    type="password"
+                    minLength={4}
+                    value={pin}
+                    onChange={(e) => setPin(e.target.value)}
+                    placeholder="••••"
+                    className="w-full rounded-xl border border-slate-300 py-2.5 pl-9 pr-3 text-sm"
+                  />
+                </div>
               </div>
-            </div>
+            )}
 
-            {/* Optional 2FA by Email toggle */}
             <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-700">
               <input
                 type="checkbox"
@@ -349,7 +434,7 @@ export function LoginView({ onLogin }: LoginViewProps) {
               <LogIn className="h-4 w-4" />
               {loading
                 ? 'Processando...'
-                : use2FA && identifier.includes('@')
+                : use2FA
                   ? 'Enviar Código 2FA por E-mail'
                   : `Entrar em ${selectedChurch.nome}`}
             </button>
@@ -357,7 +442,7 @@ export function LoginView({ onLogin }: LoginViewProps) {
         )}
 
         <p className="mt-5 text-center text-[11px] text-slate-400">
-          Os dados da igreja só são carregados após a autenticação.
+          Novos utilizadores só entram após autorização e definição de perfil pelo administrador.
         </p>
       </div>
     </div>

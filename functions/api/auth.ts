@@ -1,90 +1,88 @@
 import { PagesContext, json } from '../types';
+import { ensureAccessTable } from './access';
 
 export const onRequestPost = async ({ request, env }: PagesContext) => {
   const body = (await request.json()) as {
     church_id: string;
-    role: 'admin' | 'voluntario' | 'pais';
-    identifier: string; // email or phone
+    identifier: string; // email
     pin: string;
   };
 
   const churchId = body.church_id || 'ch-1';
-  const identifier = (body.identifier || '').trim().toLowerCase();
+  const email = (body.identifier || '').trim().toLowerCase();
+  const pin = (body.pin || '').trim();
 
-  if (!identifier || !body.pin) {
-    return json({ error: 'Preencha suas credenciais.' }, 400);
+  if (!email || !pin) {
+    return json({ error: 'Preencha seu e-mail e PIN.' }, 400);
   }
 
-  // If D1 is bound, validate against D1
-  if (env.DB) {
-    const church = (await env.DB.prepare('SELECT id, nome, admin_email FROM churches WHERE id = ?')
-      .bind(churchId)
-      .first()) as { id: string; nome: string; admin_email: string } | null;
-
-    if (!church) {
-      return json({ error: 'Igreja não encontrada.' }, 404);
-    }
-
-    if (body.role === 'admin') {
-      if (church.admin_email.toLowerCase() === identifier && body.pin.length >= 4) {
-        return json({
-          session: {
-            churchId: church.id,
-            churchName: church.nome,
-            emailOrPhone: church.admin_email,
-            name: 'Administrador',
-            role: 'admin',
-          },
-        });
-      }
-      return json({ error: 'E-mail de administrador não autorizado para esta igreja.' }, 401);
-    }
-
-    const cleanPhone = identifier.replace(/\D/g, '');
-    const user = (await env.DB.prepare(
-      'SELECT id, nome, telefone, papel, family_id FROM users WHERE church_id = ? AND (LOWER(telefone) = ? OR REPLACE(REPLACE(telefone, "+", ""), " ", "") = ? OR LOWER(nome) = ?)'
-    )
-      .bind(churchId, identifier, cleanPhone, identifier)
-      .first()) as {
-      id: string;
-      nome: string;
-      telefone: string;
-      papel: string;
-      family_id: string | null;
-    } | null;
-
-    if (user) {
-      const isVol = user.papel === 'voluntario' || user.papel === 'admin';
-      if (body.role === 'voluntario' && !isVol) {
-        return json({ error: 'Usuário não possui perfil de voluntário.' }, 403);
-      }
-      return json({
-        session: {
-          churchId: church.id,
-          churchName: church.nome,
-          emailOrPhone: user.telefone,
-          name: user.nome,
-          role: body.role,
-          familyId: user.family_id || undefined,
-        },
-      });
-    }
-
-    // Allow parent self-service access with valid PIN for MVP
-    if (body.role === 'pais' && body.pin.length >= 4) {
-      return json({
-        session: {
-          churchId: church.id,
-          churchName: church.nome,
-          emailOrPhone: identifier,
-          name: 'Responsável',
-          role: 'pais',
-        },
-      });
-    }
-
-    return json({ error: 'Credenciais não encontradas nesta igreja.' }, 401);
+  if (!env.DB) {
+    return json({ error: 'D1 binding DB not configured' }, 503);
   }
 
-  return json({ error: 'D1 not bound' }, 503);
+  await ensureAccessTable(env);
+
+  const church = (await env.DB.prepare('SELECT id, nome, admin_email FROM churches WHERE id = ?')
+    .bind(churchId)
+    .first()) as { id: string; nome: string; admin_email: string } | null;
+
+  if (!church) {
+    return json({ error: 'Igreja não encontrada.' }, 404);
+  }
+
+  // Primary church admin always authorized
+  if (church.admin_email.toLowerCase() === email && pin.length >= 4) {
+    return json({
+      session: {
+        churchId: church.id,
+        churchName: church.nome,
+        emailOrPhone: church.admin_email,
+        name: 'Administrador',
+        role: 'admin',
+      },
+    });
+  }
+
+  // Any other user MUST be approved by admin in access_requests
+  const account = (await env.DB.prepare(
+    'SELECT id, nome, email, pin, role, status FROM access_requests WHERE church_id = ? AND LOWER(email) = ?'
+  )
+    .bind(churchId, email)
+    .first()) as {
+    id: string;
+    nome: string;
+    email: string;
+    pin: string;
+    role: 'pais' | 'voluntario' | 'admin' | 'pendente';
+    status: 'pendente' | 'aprovado' | 'recusado';
+  } | null;
+
+  if (!account) {
+    return json({ error: 'Utilizador não cadastrado. Clique em "Solicitar Acesso" primeiro.' }, 401);
+  }
+
+  if (account.status === 'pendente' || account.role === 'pendente') {
+    return json(
+      { error: 'Sua conta aguarda autorização e definição de perfil pelo administrador.' },
+      403
+    );
+  }
+
+  if (account.status === 'recusado') {
+    return json({ error: 'Acesso recusado pelo administrador.' }, 403);
+  }
+
+  if (account.pin !== pin) {
+    return json({ error: 'PIN incorreto.' }, 401);
+  }
+
+  return json({
+    session: {
+      churchId: church.id,
+      churchName: church.nome,
+      emailOrPhone: account.email,
+      name: account.nome,
+      role: account.role,
+    },
+  });
 };

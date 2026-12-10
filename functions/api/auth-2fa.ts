@@ -1,4 +1,5 @@
 import { PagesContext, json } from '../types';
+import { ensureAccessTable } from './access';
 
 async function ensureAuthCodesTable(env: PagesContext['env']) {
   await env.DB.prepare(
@@ -21,6 +22,7 @@ export const onRequestPost = async ({ request, env }: PagesContext) => {
   }
 
   await ensureAuthCodesTable(env);
+  await ensureAccessTable(env);
 
   const body = (await request.json()) as {
     action: 'send' | 'verify';
@@ -45,8 +47,31 @@ export const onRequestPost = async ({ request, env }: PagesContext) => {
     return json({ error: 'Igreja não encontrada.' }, 404);
   }
 
-  if (body.role === 'admin' && church.admin_email.toLowerCase() !== email) {
-    return json({ error: 'E-mail de administrador não autorizado para esta igreja.' }, 401);
+  // Check authorization: either primary admin_email or approved user in access_requests
+  let resolvedRole: 'admin' | 'voluntario' | 'pais' | null = null;
+  let resolvedName = email;
+
+  if (church.admin_email.toLowerCase() === email) {
+    resolvedRole = 'admin';
+    resolvedName = 'Administrador';
+  } else {
+    const account = (await env.DB.prepare(
+      'SELECT nome, role, status FROM access_requests WHERE church_id = ? AND LOWER(email) = ?'
+    )
+      .bind(churchId, email)
+      .first()) as { nome: string; role: string; status: string } | null;
+
+    if (!account) {
+      return json({ error: 'Utilizador não cadastrado. Solicite acesso primeiro.' }, 401);
+    }
+    if (account.status !== 'aprovado' || account.role === 'pendente') {
+      return json(
+        { error: 'Sua conta aguarda autorização e definição de perfil pelo administrador.' },
+        403
+      );
+    }
+    resolvedRole = account.role as 'admin' | 'voluntario' | 'pais';
+    resolvedName = account.nome;
   }
 
   if (body.action === 'send') {
@@ -57,7 +82,7 @@ export const onRequestPost = async ({ request, env }: PagesContext) => {
     await env.DB.prepare(
       'INSERT INTO auth_codes (id, email, code, church_id, role, expires_at, used) VALUES (?, ?, ?, ?, ?, ?, 0)'
     )
-      .bind(id, email, code, churchId, body.role, expiresAt)
+      .bind(id, email, code, churchId, resolvedRole, expiresAt)
       .run();
 
     // Send real email via Resend if RESEND_API_KEY secret is configured
@@ -119,8 +144,8 @@ export const onRequestPost = async ({ request, env }: PagesContext) => {
         churchId: church.id,
         churchName: church.nome,
         emailOrPhone: email,
-        name: body.role === 'admin' ? 'Administrador' : email,
-        role: body.role,
+        name: resolvedName,
+        role: resolvedRole,
       },
     });
   }

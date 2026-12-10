@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS churches (
   admin_email TEXT NOT NULL,
   logo_url TEXT,
   plano TEXT NOT NULL DEFAULT 'starter' CHECK (plano IN ('starter', 'pro', 'enterprise')),
-  culto_atual TEXT NOT NULL DEFAULT 'Culto de Domingo - 10h30',
+  culto_atual TEXT NOT NULL DEFAULT 'Culto de Domingo — 10h30',
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -73,5 +73,16 @@ CREATE TABLE IF NOT EXISTS alerts (
   mensagem TEXT NOT NULL,
   enviado_por TEXT NOT NULL,
   lido INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS auth_codes (
+  id TEXT PRIMARY KEY,
+  email TEXT NOT NULL,
+  code TEXT NOT NULL,
+  church_id TEXT NOT NULL,
+  role TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  used INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Bell, Download, Globe, LayoutDashboard, LogOut, Shield, Users } from 'lucide-react';
+import { Bell, Download, Globe, LayoutDashboard, LogOut, Shield, UserCircle, Users } from 'lucide-react';
 import { useLionKidsStore } from './store/useLionKidsStore';
 import { ParentsView } from './components/ParentsView';
 import { StaffView } from './components/StaffView';
 import { AdminView } from './components/AdminView';
 import { LoginView } from './components/LoginView';
+import { ProfileModal } from './components/ProfileModal';
 import { useI18n } from './i18n/I18nContext';
 import { LOCALE_LABELS, Locale } from './i18n/translations';
 import { AuthSession } from './types';
@@ -41,6 +42,7 @@ export function App() {
   const [activeTab, setActiveTab] = useState<ModuleTab>(
     session ? defaultTabForRole(session.role) : 'pais'
   );
+  const [showProfile, setShowProfile] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [notifPermission, setNotifPermission] = useState<NotificationPermission>(
     typeof Notification !== 'undefined' ? Notification.permission : 'default'
@@ -145,6 +147,13 @@ export function App() {
               </button>
             )}
             <button
+              onClick={() => setShowProfile(true)}
+              className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+            >
+              <UserCircle className="h-3.5 w-3.5 text-amber-600" />
+              Perfil
+            </button>
+            <button
               onClick={handleLogout}
               className="flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100"
               title={session.emailOrPhone}
@@ -229,6 +238,7 @@ export function App() {
           </>
         )}
       </main>
+      {showProfile && <ProfileModal session={session} onClose={() => setShowProfile(false)} />}
     </div>
   );
 }

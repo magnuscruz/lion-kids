@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Globe, Lock, LogIn, Mail, KeyRound, UserPlus } from 'lucide-react';
+import { Globe, Lock, LogIn, KeyRound, UserPlus } from 'lucide-react';
 import { AuthSession } from '../types';
 import { useI18n } from '../i18n/I18nContext';
 import { LOCALE_LABELS, Locale } from '../i18n/translations';
 
-const AVAILABLE_CHURCHES = [
-  { id: 'ch-1', nome: 'Casa do Leão Coimbra', adminEmail: 'magnuscruz@gmail.com' },
-];
+const AVAILABLE_CHURCHES = [{ id: 'ch-1', nome: 'Casa do Leão Coimbra' }];
 
 interface LoginViewProps {
   onLogin: (session: AuthSession) => void;
@@ -21,7 +19,6 @@ export function LoginView({ onLogin }: LoginViewProps) {
   // Login fields
   const [identifier, setIdentifier] = useState('');
   const [pin, setPin] = useState('');
-  const [use2FA, setUse2FA] = useState(true);
   const [otpStep, setOtpStep] = useState(false);
   const [otpCode, setOtpCode] = useState('');
   const [otpInfo, setOtpInfo] = useState('');
@@ -41,7 +38,7 @@ export function LoginView({ onLogin }: LoginViewProps) {
       .then((r) => (r.ok ? r.json() : null))
       .then((data: { churches?: Array<{ id: string; nome: string }> } | null) => {
         if (data?.churches && data.churches.length > 0) {
-          setChurches(data.churches.map((c) => ({ ...c, adminEmail: 'magnuscruz@gmail.com' })));
+          setChurches(data.churches);
           setChurchId(data.churches[0].id);
         }
       })
@@ -126,35 +123,6 @@ export function LoginView({ onLogin }: LoginViewProps) {
     setLoading(true);
 
     try {
-      if (use2FA) {
-        const res = await fetch('/api/auth-2fa', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'send',
-            church_id: churchId,
-            email: identifier.trim(),
-          }),
-        });
-        const data = (await res.json().catch(() => ({}))) as {
-          sent?: boolean;
-          delivery?: string;
-          previewCode?: string;
-          error?: string;
-        };
-        if (res.ok && data.sent) {
-          setOtpStep(true);
-          setOtpInfo(
-            data.delivery === 'email'
-              ? `Código de 6 dígitos enviado para ${identifier.trim()}.`
-              : `Modo preview (adicione RESEND_API_KEY no Cloudflare para envio real). Código: ${data.previewCode}`
-          );
-          return;
-        }
-        setError(data.error || 'Não foi possível enviar o código 2FA.');
-        return;
-      }
-
       const res = await fetch('/api/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -165,14 +133,30 @@ export function LoginView({ onLogin }: LoginViewProps) {
         }),
       });
 
-      if (res.ok) {
-        const data = (await res.json()) as { session: AuthSession };
+      const data = (await res.json().catch(() => ({}))) as {
+        session?: AuthSession;
+        requires2FA?: boolean;
+        delivery?: string;
+        previewCode?: string;
+        error?: string;
+      };
+
+      if (res.ok && data.requires2FA) {
+        setOtpStep(true);
+        setOtpInfo(
+          data.delivery === 'email'
+            ? `Senha validada! Digite o código de 6 dígitos enviado para ${identifier.trim()}.`
+            : `Senha validada! Modo preview (configure RESEND_API_KEY para envio real). Código: ${data.previewCode}`
+        );
+        return;
+      }
+
+      if (res.ok && data.session) {
         onLogin(data.session);
         return;
       }
 
-      const errData = (await res.json().catch(() => ({}))) as { error?: string };
-      setError(errData.error || 'Credenciais inválidas.');
+      setError(data.error || 'Credenciais inválidas.');
     } catch {
       setError('Erro de conexão com o servidor.');
     } finally {
@@ -267,7 +251,7 @@ export function LoginView({ onLogin }: LoginViewProps) {
             <input
               required
               type="email"
-              placeholder="Seu e-mail"
+              placeholder="child@lionkids.com"
               value={regEmail}
               onChange={(e) => setRegEmail(e.target.value)}
               className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
@@ -282,7 +266,7 @@ export function LoginView({ onLogin }: LoginViewProps) {
               required
               type="password"
               minLength={4}
-              placeholder="Crie um PIN / Senha (mín. 4 dígitos)"
+              placeholder="Crie uma senha (mín. 4 caracteres)"
               value={regPin}
               onChange={(e) => setRegPin(e.target.value)}
               className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
@@ -389,36 +373,21 @@ export function LoginView({ onLogin }: LoginViewProps) {
               />
             </div>
 
-            {!use2FA && (
-              <div>
-                <label className="mb-1 block text-xs font-bold text-slate-600">
-                  PIN / Senha de Acesso
-                </label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <input
-                    required
-                    type="password"
-                    minLength={4}
-                    value={pin}
-                    onChange={(e) => setPin(e.target.value)}
-                    placeholder="••••"
-                    className="w-full rounded-xl border border-slate-300 py-2.5 pl-9 pr-3 text-sm"
-                  />
-                </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-600">Senha</label>
+              <div className="relative">
+                <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  required
+                  type="password"
+                  minLength={4}
+                  value={pin}
+                  onChange={(e) => setPin(e.target.value)}
+                  placeholder="••••••"
+                  className="w-full rounded-xl border border-slate-300 py-2.5 pl-9 pr-3 text-sm"
+                />
               </div>
-            )}
-
-            <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-700">
-              <input
-                type="checkbox"
-                checked={use2FA}
-                onChange={(e) => setUse2FA(e.target.checked)}
-                className="h-4 w-4 rounded accent-amber-500"
-              />
-              <Mail className="h-4 w-4 text-amber-600" />
-              <span>Usar duplo fator (2FA) por código enviado por e-mail</span>
-            </label>
+            </div>
 
             {error && (
               <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">
@@ -432,17 +401,13 @@ export function LoginView({ onLogin }: LoginViewProps) {
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 py-3 text-sm font-bold text-white shadow-xs hover:bg-amber-600 disabled:opacity-60"
             >
               <LogIn className="h-4 w-4" />
-              {loading
-                ? 'Processando...'
-                : use2FA
-                  ? 'Enviar Código 2FA por E-mail'
-                  : `Entrar em ${selectedChurch.nome}`}
+              {loading ? 'Validando...' : `Entrar em ${selectedChurch.nome}`}
             </button>
           </form>
         )}
 
         <p className="mt-5 text-center text-[11px] text-slate-400">
-          Novos utilizadores só entram após autorização e definição de perfil pelo administrador.
+          O duplo fator (2FA) por e-mail pode ser ativado ou desativado no seu Perfil após o login.
         </p>
       </div>
     </div>

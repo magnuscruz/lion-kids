@@ -1,4 +1,5 @@
 import { PagesContext, json } from '../types';
+import { ensureCredentialsTable, sha256 } from './profile';
 
 export async function ensureAccessTable(env: PagesContext['env']) {
   await env.DB.prepare(
@@ -19,6 +20,7 @@ export async function ensureAccessTable(env: PagesContext['env']) {
 export const onRequestGet = async ({ request, env }: PagesContext) => {
   if (!env.DB) return json({ error: 'DB not configured' }, 503);
   await ensureAccessTable(env);
+  await ensureCredentialsTable(env);
   const churchId = new URL(request.url).searchParams.get('church_id') || 'ch-1';
   const res = await env.DB.prepare(
     'SELECT id, church_id, nome, email, telefone, role, status, created_at FROM access_requests WHERE church_id = ? ORDER BY created_at DESC'
@@ -31,6 +33,7 @@ export const onRequestGet = async ({ request, env }: PagesContext) => {
 export const onRequestPost = async ({ request, env }: PagesContext) => {
   if (!env.DB) return json({ error: 'DB not configured' }, 503);
   await ensureAccessTable(env);
+  await ensureCredentialsTable(env);
 
   const body = (await request.json()) as {
     church_id: string;
@@ -60,10 +63,17 @@ export const onRequestPost = async ({ request, env }: PagesContext) => {
   }
 
   const id = `acc-${crypto.randomUUID()}`;
+  const passwordHash = await sha256(pin);
   await env.DB.prepare(
     'INSERT INTO access_requests (id, church_id, nome, email, telefone, pin, role, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
   )
-    .bind(id, churchId, nome, email, body.telefone || '', pin, 'pendente', 'pendente')
+    .bind(id, churchId, nome, email, body.telefone || '', passwordHash, 'pendente', 'pendente')
+    .run();
+
+  await env.DB.prepare(
+    'INSERT OR REPLACE INTO user_credentials (email, password_hash, two_factor_enabled) VALUES (?, ?, 0)'
+  )
+    .bind(email, passwordHash)
     .run();
 
   return json(
@@ -79,6 +89,7 @@ export const onRequestPost = async ({ request, env }: PagesContext) => {
 export const onRequestPatch = async ({ request, env }: PagesContext) => {
   if (!env.DB) return json({ error: 'DB not configured' }, 503);
   await ensureAccessTable(env);
+  await ensureCredentialsTable(env);
 
   const body = (await request.json()) as {
     id: string;

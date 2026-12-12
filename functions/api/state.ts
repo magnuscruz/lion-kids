@@ -1,9 +1,12 @@
 import { PagesContext, json } from '../types';
+import { ensureChildChurchesTable } from './child-churches';
 
 export const onRequestGet = async ({ request, env }: PagesContext) => {
   if (!env.DB) {
     return json({ error: 'D1 binding DB not configured' }, 503);
   }
+
+  await ensureChildChurchesTable(env);
 
   const url = new URL(request.url);
   const churchId = url.searchParams.get('church_id') || 'ch-1';
@@ -17,16 +20,35 @@ export const onRequestGet = async ({ request, env }: PagesContext) => {
   }
 
   const [familiesRes, usersRes, childrenRes, roomsRes, checkinsRes, alertsRes] = await Promise.all([
-    env.DB.prepare('SELECT * FROM families WHERE church_id = ? ORDER BY created_at DESC')
-      .bind(churchId)
-      .all(),
-    env.DB.prepare('SELECT * FROM users WHERE church_id = ? ORDER BY created_at DESC')
-      .bind(churchId)
+    env.DB.prepare(
+      `SELECT DISTINCT f.* FROM families f
+       LEFT JOIN children c ON c.family_id = f.id
+       LEFT JOIN child_churches cc ON cc.child_id = c.id
+       WHERE f.church_id = ? OR cc.church_id = ?
+       ORDER BY f.created_at DESC`
+    )
+      .bind(churchId, churchId)
       .all(),
     env.DB.prepare(
-      'SELECT c.* FROM children c JOIN families f ON f.id = c.family_id WHERE f.church_id = ? ORDER BY c.created_at DESC'
+      `SELECT DISTINCT u.* FROM users u
+       WHERE u.church_id = ?
+          OR u.family_id IN (
+            SELECT c.family_id FROM children c
+            JOIN child_churches cc ON cc.child_id = c.id
+            WHERE cc.church_id = ?
+          )
+       ORDER BY u.created_at DESC`
     )
-      .bind(churchId)
+      .bind(churchId, churchId)
+      .all(),
+    env.DB.prepare(
+      `SELECT DISTINCT c.* FROM children c
+       JOIN families f ON f.id = c.family_id
+       LEFT JOIN child_churches cc ON cc.child_id = c.id
+       WHERE f.church_id = ? OR cc.church_id = ?
+       ORDER BY c.created_at DESC`
+    )
+      .bind(churchId, churchId)
       .all(),
     env.DB.prepare('SELECT * FROM rooms WHERE church_id = ? ORDER BY idade_min_meses ASC')
       .bind(churchId)

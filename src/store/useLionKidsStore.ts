@@ -113,10 +113,37 @@ export function useLionKidsStore(churchId: string | null) {
       const resolvedFamilyId = await ensureFamily(child.family_id, `Família ${child.nome.split(' ').slice(-1)[0]}`);
       const newChild: Child = { ...child, family_id: resolvedFamilyId, id: `kid-${Date.now()}` };
       setState((prev) => ({ ...prev, children: [newChild, ...prev.children] }));
-      await apiRequest('/api/children', 'POST', newChild);
+      await apiRequest('/api/children', 'POST', { ...newChild, church_id: state.church.id });
       return newChild;
     },
-    [ensureFamily]
+    [ensureFamily, state.church.id]
+  );
+
+  const searchExternalChildren = useCallback(
+    async (query: string) => {
+      if (!query.trim() || !state.church.id) return [];
+      const res = await fetch(
+        `/api/child-churches?q=${encodeURIComponent(query.trim())}&church_id=${encodeURIComponent(state.church.id)}`
+      );
+      if (!res.ok) return [];
+      const data = (await res.json()) as {
+        children: Array<Child & { home_church_name: string }>;
+      };
+      return data.children || [];
+    },
+    [state.church.id]
+  );
+
+  const linkChildToChurch = useCallback(
+    async (childId: string) => {
+      if (!state.church.id) return;
+      await apiRequest('/api/child-churches', 'POST', {
+        child_id: childId,
+        church_id: state.church.id,
+      });
+      await refresh();
+    },
+    [refresh, state.church.id]
   );
 
   const addGuardian = useCallback(
@@ -365,6 +392,8 @@ export function useLionKidsStore(churchId: string | null) {
     refresh,
     suggestRoomForChild,
     addChild,
+    searchExternalChildren,
+    linkChildToChurch,
     addGuardian,
     removeGuardian,
     addVolunteer,

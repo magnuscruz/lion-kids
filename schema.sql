@@ -86,3 +86,10 @@ CREATE TABLE IF NOT EXISTS auth_codes (
   used INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS child_churches (
+  child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+  church_id TEXT NOT NULL REFERENCES churches(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (child_id, church_id)
+);

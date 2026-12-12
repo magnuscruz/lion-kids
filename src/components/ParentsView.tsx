@@ -5,7 +5,9 @@ import {
   Baby,
   Bell,
   CheckCircle2,
+  Link2,
   Plus,
+  Search,
   ShieldCheck,
   Trash2,
   UserPlus,
@@ -18,12 +20,38 @@ import { PhotoPicker } from './PhotoPicker';
 
 export function ParentsView({ store }: { store: LionKidsStore }) {
   const { t } = useI18n();
-  const { state, suggestRoomForChild, addChild, addGuardian, removeGuardian, createCheckin, markAlertRead } =
-    store;
+  const {
+    state,
+    suggestRoomForChild,
+    addChild,
+    searchExternalChildren,
+    linkChildToChurch,
+    addGuardian,
+    removeGuardian,
+    createCheckin,
+    markAlertRead,
+  } = store;
 
   const [selectedFamilyId, setSelectedFamilyId] = useState(state.families[0]?.id || '');
   const [showAddChild, setShowAddChild] = useState(false);
+  const [showLinkChild, setShowLinkChild] = useState(false);
+  const [extQuery, setExtQuery] = useState('');
+  const [extResults, setExtResults] = useState<
+    Array<{ id: string; nome: string; data_nascimento: string; home_church_name: string }>
+  >([]);
   const [showAddGuardian, setShowAddGuardian] = useState(false);
+
+  const handleSearchExternal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await searchExternalChildren(extQuery);
+    setExtResults(res);
+  };
+
+  const handleLinkExternal = async (childId: string) => {
+    await linkChildToChurch(childId);
+    setExtResults((prev) => prev.filter((c) => c.id !== childId));
+    setShowLinkChild(false);
+  };
 
   const [childForm, setChildForm] = useState({
     nome: '',
@@ -227,14 +255,79 @@ export function ParentsView({ store }: { store: LionKidsStore }) {
             <Baby className="h-5 w-5 text-amber-500" />
             {t('myChildren')}
           </h2>
-          <button
-            onClick={() => setShowAddChild((v) => !v)}
-            className="flex items-center gap-1.5 rounded-xl bg-amber-500 px-3 py-2 text-xs font-bold text-white hover:bg-amber-600"
-          >
-            <Plus className="h-4 w-4" />
-            {t('addChild')}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => {
+                setShowLinkChild((v) => !v);
+                setShowAddChild(false);
+              }}
+              className="flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100"
+            >
+              <Link2 className="h-4 w-4" />
+              Vincular de Outra Igreja
+            </button>
+            <button
+              onClick={() => {
+                setShowAddChild((v) => !v);
+                setShowLinkChild(false);
+              }}
+              className="flex items-center gap-1.5 rounded-xl bg-amber-500 px-3 py-2 text-xs font-bold text-white hover:bg-amber-600"
+            >
+              <Plus className="h-4 w-4" />
+              {t('addChild')}
+            </button>
+          </div>
         </div>
+
+        {showLinkChild && (
+          <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50/40 p-4">
+            <p className="mb-2 text-xs font-bold text-slate-700">
+              Busque uma criança já cadastrada em outra igreja Lion Kids para vincular a{' '}
+              {state.church.nome} e liberar check-in:
+            </p>
+            <form onSubmit={handleSearchExternal} className="flex gap-2">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  value={extQuery}
+                  onChange={(e) => setExtQuery(e.target.value)}
+                  placeholder="Digite o nome da criança..."
+                  className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-xs"
+                />
+              </div>
+              <button
+                type="submit"
+                className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
+              >
+                Buscar
+              </button>
+            </form>
+            {extResults.length > 0 && (
+              <div className="mt-3 space-y-2">
+                {extResults.map((c) => (
+                  <div
+                    key={c.id}
+                    className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-3"
+                  >
+                    <div>
+                      <p className="text-sm font-bold text-slate-900">{c.nome}</p>
+                      <p className="text-xs text-slate-500">
+                        {formatAge(c.data_nascimento)} • Origem: {c.home_church_name}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleLinkExternal(c.id)}
+                      className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
+                    >
+                      Vincular & Liberar Check-in
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {showAddChild && (
           <form

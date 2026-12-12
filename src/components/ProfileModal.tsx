@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { KeyRound, Mail, ShieldCheck, X } from 'lucide-react';
 import { AuthSession } from '../types';
+import { useI18n } from '../i18n/I18nContext';
 
 interface ProfileModalProps {
   session: AuthSession;
@@ -8,6 +9,7 @@ interface ProfileModalProps {
 }
 
 export function ProfileModal({ session, onClose }: ProfileModalProps) {
+  const { t } = useI18n();
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
   const [loadingProfile, setLoadingProfile] = useState(true);
   const [saving2FA, setSaving2FA] = useState(false);
@@ -80,7 +82,7 @@ export function ProfileModal({ session, onClose }: ProfileModalProps) {
       <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
         <div className="mb-4 flex items-center justify-between">
           <div>
-            <h3 className="text-lg font-bold text-slate-900">Perfil do Utilizador</h3>
+            <h3 className="text-lg font-bold text-slate-900">{t('profileTitle')}</h3>
             <p className="text-xs text-slate-500">
               {session.emailOrPhone} • <span className="uppercase">{session.role}</span>
             </p>
@@ -99,11 +101,8 @@ export function ProfileModal({ session, onClose }: ProfileModalProps) {
             <div className="flex items-start gap-2.5">
               <Mail className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
               <div>
-                <p className="text-sm font-bold text-slate-900">Duplo Fator (2FA) por E-mail</p>
-                <p className="text-xs text-slate-500">
-                  Quando ativo, após validar sua senha, enviaremos um código de 6 dígitos para o seu
-                  e-mail.
-                </p>
+                <p className="text-sm font-bold text-slate-900">{t('profile2FATitle')}</p>
+                <p className="text-xs text-slate-500">{t('profile2FADesc')}</p>
               </div>
             </div>
             <button
@@ -116,7 +115,7 @@ export function ProfileModal({ session, onClose }: ProfileModalProps) {
                   : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
               }`}
             >
-              {twoFactorEnabled ? 'Ativo' : 'Desativado'}
+              {twoFactorEnabled ? t('profileActive') : t('profileDisabled')}
             </button>
           </div>
         </div>
@@ -125,12 +124,12 @@ export function ProfileModal({ session, onClose }: ProfileModalProps) {
         <form onSubmit={handleChangePassword} className="space-y-3 border-t border-slate-100 pt-4">
           <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500">
             <KeyRound className="h-4 w-4 text-slate-400" />
-            Alterar Senha
+            {t('profileChangePassword')}
           </p>
           <input
             required
             type="password"
-            placeholder="Senha atual"
+            placeholder={t('profileCurrentPassword')}
             value={currentPassword}
             onChange={(e) => setCurrentPassword(e.target.value)}
             className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
@@ -139,7 +138,7 @@ export function ProfileModal({ session, onClose }: ProfileModalProps) {
             required
             type="password"
             minLength={4}
-            placeholder="Nova senha (mín. 4 caracteres)"
+            placeholder={t('profileNewPassword')}
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
             className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
@@ -149,7 +148,7 @@ export function ProfileModal({ session, onClose }: ProfileModalProps) {
             className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-slate-900 py-2.5 text-xs font-bold text-white hover:bg-slate-800"
           >
             <ShieldCheck className="h-4 w-4" />
-            Salvar Nova Senha
+            {t('profileSavePassword')}
           </button>
         </form>
 

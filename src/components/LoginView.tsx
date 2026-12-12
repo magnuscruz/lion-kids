@@ -11,7 +11,7 @@ interface LoginViewProps {
 }
 
 export function LoginView({ onLogin }: LoginViewProps) {
-  const { locale, setLocale } = useI18n();
+  const { locale, setLocale, t } = useI18n();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [churches, setChurches] = useState(AVAILABLE_CHURCHES);
   const [churchId, setChurchId] = useState(AVAILABLE_CHURCHES[0].id);
@@ -173,7 +173,7 @@ export function LoginView({ onLogin }: LoginViewProps) {
             <img src="/favicon.svg" alt="Lion Kids" className="h-10 w-10 rounded-xl shadow-xs" />
             <div>
               <h1 className="text-lg font-black tracking-tight text-slate-900">Lion Kids</h1>
-              <p className="text-xs text-slate-500">Ministério Infantil • Acesso Seguro</p>
+              <p className="text-xs text-slate-500">{t('loginSubtitle')}</p>
             </div>
           </div>
           <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-0.5">
@@ -207,7 +207,7 @@ export function LoginView({ onLogin }: LoginViewProps) {
                 mode === 'login' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
               }`}
             >
-              Entrar
+              {t('loginTabSignIn')}
             </button>
             <button
               type="button"
@@ -220,7 +220,7 @@ export function LoginView({ onLogin }: LoginViewProps) {
                 mode === 'register' ? 'bg-white text-amber-600 shadow-xs' : 'text-slate-600'
               }`}
             >
-              Solicitar Acesso
+              {t('loginTabRequest')}
             </button>
           </div>
         )}
@@ -228,7 +228,9 @@ export function LoginView({ onLogin }: LoginViewProps) {
         {mode === 'register' ? (
           <form onSubmit={handleRequestAccess} className="space-y-3.5">
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600">Igreja</label>
+              <label className="mb-1 block text-xs font-bold text-slate-600">
+                {t('loginChurchLabel')}
+              </label>
               <select
                 value={churchId}
                 onChange={(e) => setChurchId(e.target.value)}
@@ -243,7 +245,7 @@ export function LoginView({ onLogin }: LoginViewProps) {
             </div>
             <input
               required
-              placeholder="Nome completo"
+              placeholder={t('fullNamePlaceholder')}
               value={regName}
               onChange={(e) => setRegName(e.target.value)}
               className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
@@ -257,7 +259,7 @@ export function LoginView({ onLogin }: LoginViewProps) {
               className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
             />
             <input
-              placeholder="WhatsApp (ex: 351912345678)"
+              placeholder={t('whatsappPlaceholder')}
               value={regPhone}
               onChange={(e) => setRegPhone(e.target.value)}
               className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
@@ -266,7 +268,7 @@ export function LoginView({ onLogin }: LoginViewProps) {
               required
               type="password"
               minLength={4}
-              placeholder="Crie uma senha (mín. 4 caracteres)"
+              placeholder={t('loginCreatePasswordPlaceholder')}
               value={regPin}
               onChange={(e) => setRegPin(e.target.value)}
               className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
@@ -289,19 +291,19 @@ export function LoginView({ onLogin }: LoginViewProps) {
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 py-3 text-sm font-bold text-white hover:bg-amber-600 disabled:opacity-60"
             >
               <UserPlus className="h-4 w-4" />
-              {loading ? 'Enviando...' : 'Solicitar Acesso ao Administrador'}
+              {loading ? t('loginSending') : t('loginRequestBtn')}
             </button>
           </form>
         ) : otpStep ? (
           <form onSubmit={handleVerify2FA} className="space-y-4">
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-              <p className="font-bold">Verificação em Duas Etapas (2FA)</p>
+              <p className="font-bold">{t('login2FATitle')}</p>
               <p className="mt-1">{otpInfo}</p>
             </div>
 
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-600">
-                Código de 6 dígitos
+                {t('login2FACodeLabel')}
               </label>
               <div className="relative">
                 <KeyRound className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -329,7 +331,7 @@ export function LoginView({ onLogin }: LoginViewProps) {
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-60"
             >
               <LogIn className="h-4 w-4" />
-              {loading ? 'Verificando...' : 'Verificar Código e Entrar'}
+              {loading ? t('loginVerifying') : t('login2FAVerifyBtn')}
             </button>
 
             <button
@@ -341,13 +343,15 @@ export function LoginView({ onLogin }: LoginViewProps) {
               }}
               className="w-full text-center text-xs font-semibold text-slate-500 hover:text-slate-800"
             >
-              Voltar
+              {t('loginBack')}
             </button>
           </form>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600">Igreja</label>
+              <label className="mb-1 block text-xs font-bold text-slate-600">
+                {t('loginChurchLabel')}
+              </label>
               <select
                 value={churchId}
                 onChange={(e) => setChurchId(e.target.value)}
@@ -362,7 +366,9 @@ export function LoginView({ onLogin }: LoginViewProps) {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600">E-mail</label>
+              <label className="mb-1 block text-xs font-bold text-slate-600">
+                {t('loginEmailLabel')}
+              </label>
               <input
                 required
                 type="email"
@@ -374,7 +380,9 @@ export function LoginView({ onLogin }: LoginViewProps) {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600">Senha</label>
+              <label className="mb-1 block text-xs font-bold text-slate-600">
+                {t('loginPasswordLabel')}
+              </label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
@@ -401,14 +409,12 @@ export function LoginView({ onLogin }: LoginViewProps) {
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 py-3 text-sm font-bold text-white shadow-xs hover:bg-amber-600 disabled:opacity-60"
             >
               <LogIn className="h-4 w-4" />
-              {loading ? 'Validando...' : `Entrar em ${selectedChurch.nome}`}
+              {loading ? t('loginValidating') : `${t('loginEnterChurch')} ${selectedChurch.nome}`}
             </button>
           </form>
         )}
 
-        <p className="mt-5 text-center text-[11px] text-slate-400">
-          O duplo fator (2FA) por e-mail pode ser ativado ou desativado no seu Perfil após o login.
-        </p>
+        <p className="mt-5 text-center text-[11px] text-slate-400">{t('loginFooterHint')}</p>
       </div>
     </div>
   );

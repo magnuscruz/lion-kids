@@ -384,7 +384,7 @@ export function LoginView({ onLogin }: LoginViewProps) {
                 type="email"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="magnuscruz@gmail.com"
+                placeholder="child@lionkids.com"
                 className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
               />
             </div>

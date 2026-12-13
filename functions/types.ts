@@ -29,6 +29,9 @@ export interface Env {
   PHOTOS: R2Bucket;
   RESEND_API_KEY?: string;
   EMAIL_FROM?: string;
+  SESSION_SECRET?: string;
+  ADMIN_INITIAL_PASSWORD?: string;
+  ENVIRONMENT?: string;
 }
 
 export type PagesContext = {
@@ -37,9 +40,12 @@ export type PagesContext = {
   params: Record<string, string | string[]>;
 };
 
-export function json(data: unknown, status = 200): Response {
+export function json(data: unknown, status = 200, extraHeaders?: Record<string, string>): Response {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      ...extraHeaders,
+    },
   });
 }

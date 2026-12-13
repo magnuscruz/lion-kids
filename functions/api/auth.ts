@@ -1,6 +1,12 @@
 import { PagesContext, json } from '../types';
 import { ensureAccessTable } from './access';
-import { ensureCredentialsTable, sha256 } from './profile';
+import { ensureCredentialsTable } from './profile';
+import {
+  clearSessionCookie,
+  createSessionCookie,
+  hashPassword,
+  verifyPassword,
+} from '../_lib/security';
 
 async function ensureAuthCodesTable(env: PagesContext['env']) {
   await env.DB.prepare(
@@ -16,6 +22,10 @@ async function ensureAuthCodesTable(env: PagesContext['env']) {
     )`
   ).run();
 }
+
+export const onRequestDelete = async ({ request }: PagesContext) => {
+  return json({ ok: true }, 200, { 'Set-Cookie': clearSessionCookie(request) });
+};
 
 export const onRequestPost = async ({ request, env }: PagesContext) => {
   const body = (await request.json()) as {
@@ -55,14 +65,19 @@ export const onRequestPost = async ({ request, env }: PagesContext) => {
     resolvedRole = 'admin';
     resolvedName = 'Administrador';
 
-    // Ensure primary admin has a credential record (initial password: lionkids2026)
+    // Ensure primary admin has a credential record (from env secret or local dev default)
     const existingCred = await env.DB.prepare(
       'SELECT email FROM user_credentials WHERE LOWER(email) = ?'
     )
       .bind(email)
       .first();
     if (!existingCred) {
-      const defaultHash = await sha256('lionkids2026');
+      const initialPassword =
+        env.ADMIN_INITIAL_PASSWORD || (env.ENVIRONMENT === 'local' ? 'lionkids2026' : null);
+      if (!initialPassword) {
+        return json({ error: 'Senha inicial do administrador não configurada no servidor.' }, 503);
+      }
+      const defaultHash = await hashPassword(initialPassword);
       await env.DB.prepare(
         'INSERT INTO user_credentials (email, password_hash, two_factor_enabled) VALUES (?, ?, 0)'
       )
@@ -105,16 +120,27 @@ export const onRequestPost = async ({ request, env }: PagesContext) => {
     resolvedName = account.nome;
   }
 
-  // Strictly validate password against user_credentials
+  // Strictly validate password against user_credentials (PBKDF2 with transparent upgrade)
   const cred = (await env.DB.prepare(
     'SELECT password_hash, two_factor_enabled FROM user_credentials WHERE LOWER(email) = ?'
   )
     .bind(email)
     .first()) as { password_hash: string; two_factor_enabled: number } | null;
 
-  const inputHash = await sha256(password);
-  if (!cred || cred.password_hash !== inputHash) {
+  if (!cred) {
     return json({ error: 'Senha incorreta.' }, 401);
+  }
+  const verification = await verifyPassword(password, cred.password_hash);
+  if (!verification.valid) {
+    return json({ error: 'Senha incorreta.' }, 401);
+  }
+  if (verification.needsUpgrade) {
+    const upgradedHash = await hashPassword(password);
+    await env.DB.prepare(
+      "UPDATE user_credentials SET password_hash = ?, updated_at = datetime('now') WHERE LOWER(email) = ?"
+    )
+      .bind(upgradedHash, email)
+      .run();
   }
 
   // Step 2: if user enabled optional 2FA in their Profile, send 6-digit email code
@@ -161,16 +187,19 @@ export const onRequestPost = async ({ request, env }: PagesContext) => {
       return json({ requires2FA: true, delivery: 'email' });
     }
 
-    return json({ requires2FA: true, delivery: 'preview', previewCode: code });
+    if (env.ENVIRONMENT === 'local') {
+      return json({ requires2FA: true, delivery: 'preview', previewCode: code });
+    }
+    return json({ error: 'Serviço de e-mail 2FA não configurado no servidor.' }, 503);
   }
 
-  return json({
-    session: {
-      churchId: church.id,
-      churchName: church.nome,
-      emailOrPhone: email,
-      name: resolvedName,
-      role: resolvedRole,
-    },
-  });
+  const session = {
+    churchId: church.id,
+    churchName: church.nome,
+    emailOrPhone: email,
+    name: resolvedName,
+    role: resolvedRole!,
+  };
+  const cookie = await createSessionCookie(session, env, request);
+  return json({ session }, 200, { 'Set-Cookie': cookie });
 };

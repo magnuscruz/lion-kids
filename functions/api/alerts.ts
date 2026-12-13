@@ -1,7 +1,11 @@
 import { PagesContext, json } from '../types';
+import { requireAuth } from '../_lib/security';
 
 export const onRequestPost = async ({ request, env }: PagesContext) => {
   if (!env.DB) return json({ error: 'DB not configured' }, 503);
+  const auth = await requireAuth(request, env, ['admin', 'voluntario']);
+  if (auth.error) return auth.error;
+
   const body = (await request.json()) as {
     id: string;
     checkin_id: string;
@@ -33,9 +37,16 @@ export const onRequestPost = async ({ request, env }: PagesContext) => {
 
 export const onRequestPatch = async ({ request, env }: PagesContext) => {
   if (!env.DB) return json({ error: 'DB not configured' }, 503);
+  const auth = await requireAuth(request, env);
+  if (auth.error) return auth.error;
+
   const body = (await request.json()) as { id: string; lido: boolean };
-  await env.DB.prepare('UPDATE alerts SET lido = ? WHERE id = ?')
-    .bind(body.lido ? 1 : 0, body.id)
+  await env.DB.prepare(
+    `UPDATE alerts SET lido = ?
+     WHERE id = ?
+       AND checkin_id IN (SELECT id FROM checkins WHERE church_id = ?)`
+  )
+    .bind(body.lido ? 1 : 0, body.id, auth.session.churchId)
     .run();
   return json({ ok: true });
 };

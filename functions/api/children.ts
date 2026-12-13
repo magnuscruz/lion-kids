@@ -1,13 +1,16 @@
 import { PagesContext, json } from '../types';
 import { ensureChildChurchesTable } from './child-churches';
+import { requireAuth } from '../_lib/security';
 
 export const onRequestPost = async ({ request, env }: PagesContext) => {
   if (!env.DB) return json({ error: 'DB not configured' }, 503);
+  const auth = await requireAuth(request, env);
+  if (auth.error) return auth.error;
+
   await ensureChildChurchesTable(env);
   const body = (await request.json()) as {
     id: string;
     family_id: string;
-    church_id?: string;
     nome: string;
     data_nascimento: string;
     alergias?: string;
@@ -29,13 +32,11 @@ export const onRequestPost = async ({ request, env }: PagesContext) => {
     )
     .run();
 
-  if (body.church_id) {
-    await env.DB.prepare(
-      'INSERT OR IGNORE INTO child_churches (child_id, church_id) VALUES (?, ?)'
-    )
-      .bind(body.id, body.church_id)
-      .run();
-  }
+  await env.DB.prepare(
+    'INSERT OR IGNORE INTO child_churches (child_id, church_id) VALUES (?, ?)'
+  )
+    .bind(body.id, auth.session.churchId)
+    .run();
 
   return json({ ok: true, id: body.id }, 201);
 };

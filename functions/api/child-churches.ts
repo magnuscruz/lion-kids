@@ -1,4 +1,5 @@
 import { PagesContext, json } from '../types';
+import { requireAuth } from '../_lib/security';
 
 export async function ensureChildChurchesTable(env: PagesContext['env']) {
   await env.DB.prepare(
@@ -13,13 +14,16 @@ export async function ensureChildChurchesTable(env: PagesContext['env']) {
 
 export const onRequestGet = async ({ request, env }: PagesContext) => {
   if (!env.DB) return json({ error: 'DB not configured' }, 503);
+  const auth = await requireAuth(request, env, ['admin', 'voluntario']);
+  if (auth.error) return auth.error;
+
   await ensureChildChurchesTable(env);
 
   const url = new URL(request.url);
   const q = (url.searchParams.get('q') || '').trim();
-  const churchId = url.searchParams.get('church_id') || 'ch-1';
+  const churchId = auth.session.churchId;
 
-  if (!q) {
+  if (!q || q.length < 2) {
     return json({ children: [] });
   }
 
@@ -42,17 +46,20 @@ export const onRequestGet = async ({ request, env }: PagesContext) => {
 
 export const onRequestPost = async ({ request, env }: PagesContext) => {
   if (!env.DB) return json({ error: 'DB not configured' }, 503);
+  const auth = await requireAuth(request, env, ['admin', 'voluntario']);
+  if (auth.error) return auth.error;
+
   await ensureChildChurchesTable(env);
 
-  const body = (await request.json()) as { child_id: string; church_id: string };
-  if (!body.child_id || !body.church_id) {
-    return json({ error: 'Missing child_id or church_id' }, 400);
+  const body = (await request.json()) as { child_id: string };
+  if (!body.child_id) {
+    return json({ error: 'Missing child_id' }, 400);
   }
 
   await env.DB.prepare(
     'INSERT OR IGNORE INTO child_churches (child_id, church_id) VALUES (?, ?)'
   )
-    .bind(body.child_id, body.church_id)
+    .bind(body.child_id, auth.session.churchId)
     .run();
 
   return json({ ok: true }, 201);
@@ -60,17 +67,19 @@ export const onRequestPost = async ({ request, env }: PagesContext) => {
 
 export const onRequestDelete = async ({ request, env }: PagesContext) => {
   if (!env.DB) return json({ error: 'DB not configured' }, 503);
+  const auth = await requireAuth(request, env, ['admin']);
+  if (auth.error) return auth.error;
+
   await ensureChildChurchesTable(env);
 
   const url = new URL(request.url);
   const childId = url.searchParams.get('child_id');
-  const churchId = url.searchParams.get('church_id');
-  if (!childId || !churchId) {
-    return json({ error: 'Missing child_id or church_id' }, 400);
+  if (!childId) {
+    return json({ error: 'Missing child_id' }, 400);
   }
 
   await env.DB.prepare('DELETE FROM child_churches WHERE child_id = ? AND church_id = ?')
-    .bind(childId, churchId)
+    .bind(childId, auth.session.churchId)
     .run();
 
   return json({ ok: true });

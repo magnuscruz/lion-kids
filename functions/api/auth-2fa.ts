@@ -1,5 +1,6 @@
 import { PagesContext, json } from '../types';
 import { ensureAccessTable } from './access';
+import { createSessionCookie } from '../_lib/security';
 
 async function ensureAuthCodesTable(env: PagesContext['env']) {
   await env.DB.prepare(
@@ -118,8 +119,11 @@ export const onRequestPost = async ({ request, env }: PagesContext) => {
       return json({ sent: true, delivery: 'email' });
     }
 
-    // Preview mode when RESEND_API_KEY is not yet configured
-    return json({ sent: true, delivery: 'preview', previewCode: code });
+    // Preview mode strictly restricted to local dev
+    if (env.ENVIRONMENT === 'local') {
+      return json({ sent: true, delivery: 'preview', previewCode: code });
+    }
+    return json({ error: 'Serviço de e-mail 2FA não configurado no servidor.' }, 503);
   }
 
   if (body.action === 'verify') {
@@ -139,15 +143,15 @@ export const onRequestPost = async ({ request, env }: PagesContext) => {
 
     await env.DB.prepare('UPDATE auth_codes SET used = 1 WHERE id = ?').bind(record.id).run();
 
-    return json({
-      session: {
-        churchId: church.id,
-        churchName: church.nome,
-        emailOrPhone: email,
-        name: resolvedName,
-        role: resolvedRole,
-      },
-    });
+    const session = {
+      churchId: church.id,
+      churchName: church.nome,
+      emailOrPhone: email,
+      name: resolvedName,
+      role: resolvedRole!,
+    };
+    const cookie = await createSessionCookie(session, env, request);
+    return json({ session }, 200, { 'Set-Cookie': cookie });
   }
 
   return json({ error: 'Invalid action' }, 400);

@@ -1,4 +1,5 @@
 import { PagesContext, json } from '../types';
+import { requireAuth } from '../_lib/security';
 
 async function ensureBadgeColorColumns(env: PagesContext['env']) {
   const cols = [
@@ -17,10 +18,12 @@ async function ensureBadgeColorColumns(env: PagesContext['env']) {
 
 export const onRequestPatch = async ({ request, env }: PagesContext) => {
   if (!env.DB) return json({ error: 'DB not configured' }, 503);
+  const auth = await requireAuth(request, env, ['admin']);
+  if (auth.error) return auth.error;
+
   await ensureBadgeColorColumns(env);
 
   const body = (await request.json()) as {
-    id: string;
     nome?: string;
     admin_email?: string;
     culto_atual?: string;
@@ -46,7 +49,7 @@ export const onRequestPatch = async ({ request, env }: PagesContext) => {
       body.badge_color_child ?? null,
       body.badge_color_parent ?? null,
       body.badge_color_volunteer ?? null,
-      body.id
+      auth.session.churchId
     )
     .run();
 

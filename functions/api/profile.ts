@@ -1,12 +1,5 @@
 import { PagesContext, json } from '../types';
-
-export async function sha256(text: string): Promise<string> {
-  const data = new TextEncoder().encode(text);
-  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-  return Array.from(new Uint8Array(hashBuffer))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
-}
+import { hashPassword, requireAuth, verifyPassword } from '../_lib/security';
 
 export async function ensureCredentialsTable(env: PagesContext['env']) {
   await env.DB.prepare(
@@ -21,10 +14,11 @@ export async function ensureCredentialsTable(env: PagesContext['env']) {
 
 export const onRequestGet = async ({ request, env }: PagesContext) => {
   if (!env.DB) return json({ error: 'DB not configured' }, 503);
-  await ensureCredentialsTable(env);
+  const auth = await requireAuth(request, env);
+  if (auth.error) return auth.error;
 
-  const email = (new URL(request.url).searchParams.get('email') || '').trim().toLowerCase();
-  if (!email) return json({ error: 'Missing email' }, 400);
+  await ensureCredentialsTable(env);
+  const email = auth.session.emailOrPhone.toLowerCase();
 
   const cred = (await env.DB.prepare(
     'SELECT email, two_factor_enabled FROM user_credentials WHERE LOWER(email) = ?'
@@ -40,60 +34,55 @@ export const onRequestGet = async ({ request, env }: PagesContext) => {
 
 export const onRequestPatch = async ({ request, env }: PagesContext) => {
   if (!env.DB) return json({ error: 'DB not configured' }, 503);
+  const auth = await requireAuth(request, env);
+  if (auth.error) return auth.error;
+
   await ensureCredentialsTable(env);
 
   const body = (await request.json()) as {
-    email: string;
     two_factor_enabled?: boolean;
     current_password?: string;
     new_password?: string;
   };
 
-  const email = (body.email || '').trim().toLowerCase();
-  if (!email) return json({ error: 'Missing email' }, 400);
+  // Always derive identity from the verified session (never from request body)
+  const email = auth.session.emailOrPhone.toLowerCase();
+
+  const cred = (await env.DB.prepare(
+    'SELECT password_hash FROM user_credentials WHERE LOWER(email) = ?'
+  )
+    .bind(email)
+    .first()) as { password_hash: string } | null;
 
   // Update 2FA toggle
   if (typeof body.two_factor_enabled === 'boolean') {
-    const existing = await env.DB.prepare('SELECT email FROM user_credentials WHERE LOWER(email) = ?')
-      .bind(email)
-      .first();
-
-    if (existing) {
-      await env.DB.prepare(
-        "UPDATE user_credentials SET two_factor_enabled = ?, updated_at = datetime('now') WHERE LOWER(email) = ?"
-      )
-        .bind(body.two_factor_enabled ? 1 : 0, email)
-        .run();
-    } else {
-      const defaultHash = await sha256('lionkids2026');
-      await env.DB.prepare(
-        'INSERT INTO user_credentials (email, password_hash, two_factor_enabled) VALUES (?, ?, ?)'
-      )
-        .bind(email, defaultHash, body.two_factor_enabled ? 1 : 0)
-        .run();
+    if (!cred) {
+      return json({ error: 'Credenciais não encontradas.' }, 404);
     }
+    await env.DB.prepare(
+      "UPDATE user_credentials SET two_factor_enabled = ?, updated_at = datetime('now') WHERE LOWER(email) = ?"
+    )
+      .bind(body.two_factor_enabled ? 1 : 0, email)
+      .run();
   }
 
-  // Update password
+  // Update password (strictly requires current_password whenever a credential exists)
   if (body.new_password) {
-    if (body.new_password.trim().length < 4) {
-      return json({ error: 'A nova senha deve ter pelo menos 4 caracteres.' }, 400);
+    if (body.new_password.trim().length < 6) {
+      return json({ error: 'A nova senha deve ter pelo menos 6 caracteres.' }, 400);
     }
 
-    const cred = (await env.DB.prepare(
-      'SELECT password_hash FROM user_credentials WHERE LOWER(email) = ?'
-    )
-      .bind(email)
-      .first()) as { password_hash: string } | null;
-
-    if (cred && body.current_password) {
-      const curHash = await sha256(body.current_password.trim());
-      if (curHash !== cred.password_hash) {
+    if (cred) {
+      if (!body.current_password) {
+        return json({ error: 'Informe a senha atual para alterar sua senha.' }, 400);
+      }
+      const check = await verifyPassword(body.current_password.trim(), cred.password_hash);
+      if (!check.valid) {
         return json({ error: 'Senha atual incorreta.' }, 401);
       }
     }
 
-    const newHash = await sha256(body.new_password.trim());
+    const newHash = await hashPassword(body.new_password.trim());
     if (cred) {
       await env.DB.prepare(
         "UPDATE user_credentials SET password_hash = ?, updated_at = datetime('now') WHERE LOWER(email) = ?"

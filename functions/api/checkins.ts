@@ -1,12 +1,16 @@
 import { PagesContext, json } from '../types';
+import { requireAuth } from '../_lib/security';
 
 export const onRequestPost = async ({ request, env }: PagesContext) => {
   if (!env.DB) return json({ error: 'DB not configured' }, 503);
+  const auth = await requireAuth(request, env);
+  if (auth.error) return auth.error;
+
+  const churchId = auth.session.churchId;
   const body = (await request.json()) as {
-    family?: { id: string; church_id: string; sobrenome: string; is_visitante: boolean };
+    family?: { id: string; sobrenome: string; is_visitante: boolean };
     guardian?: {
       id: string;
-      church_id: string;
       family_id: string;
       nome: string;
       telefone: string;
@@ -25,7 +29,6 @@ export const onRequestPost = async ({ request, env }: PagesContext) => {
     };
     checkin: {
       id: string;
-      church_id: string;
       child_id: string;
       room_id: string;
       codigo_seguranca: string;
@@ -39,22 +42,23 @@ export const onRequestPost = async ({ request, env }: PagesContext) => {
     await env.DB.prepare(
       'INSERT OR IGNORE INTO families (id, church_id, sobrenome, is_visitante) VALUES (?, ?, ?, ?)'
     )
-      .bind(body.family.id, body.family.church_id, body.family.sobrenome, body.family.is_visitante ? 1 : 0)
+      .bind(body.family.id, churchId, body.family.sobrenome, body.family.is_visitante ? 1 : 0)
       .run();
   }
   if (body.guardian) {
+    const safeRole = body.guardian.papel === 'voluntario' || body.guardian.papel === 'admin' ? 'responsavel' : body.guardian.papel;
     await env.DB.prepare(
       'INSERT OR IGNORE INTO users (id, church_id, family_id, nome, telefone, documento, foto_url, papel) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
     )
       .bind(
         body.guardian.id,
-        body.guardian.church_id,
+        churchId,
         body.guardian.family_id,
         body.guardian.nome,
         body.guardian.telefone,
         body.guardian.documento || '',
         body.guardian.foto_url || null,
-        body.guardian.papel
+        safeRole
       )
       .run();
   }
@@ -80,7 +84,7 @@ export const onRequestPost = async ({ request, env }: PagesContext) => {
   )
     .bind(
       c.id,
-      c.church_id,
+      churchId,
       c.child_id,
       c.room_id,
       c.codigo_seguranca,
@@ -95,6 +99,9 @@ export const onRequestPost = async ({ request, env }: PagesContext) => {
 
 export const onRequestPatch = async ({ request, env }: PagesContext) => {
   if (!env.DB) return json({ error: 'DB not configured' }, 503);
+  const auth = await requireAuth(request, env, ['admin', 'voluntario']);
+  if (auth.error) return auth.error;
+
   const body = (await request.json()) as {
     id: string;
     status: string;
@@ -104,14 +111,20 @@ export const onRequestPatch = async ({ request, env }: PagesContext) => {
   };
 
   if (body.status === 'em_sala') {
-    await env.DB.prepare('UPDATE checkins SET status = ?, checkin_por = ? WHERE id = ?')
-      .bind(body.status, body.checkin_por || '', body.id)
+    await env.DB.prepare('UPDATE checkins SET status = ?, checkin_por = ? WHERE id = ? AND church_id = ?')
+      .bind(body.status, body.checkin_por || '', body.id, auth.session.churchId)
       .run();
   } else {
     await env.DB.prepare(
-      'UPDATE checkins SET status = ?, checkout_por = ?, data_hora_saida = ? WHERE id = ?'
+      'UPDATE checkins SET status = ?, checkout_por = ?, data_hora_saida = ? WHERE id = ? AND church_id = ?'
     )
-      .bind(body.status, body.checkout_por || '', body.data_hora_saida || new Date().toISOString(), body.id)
+      .bind(
+        body.status,
+        body.checkout_por || '',
+        body.data_hora_saida || new Date().toISOString(),
+        body.id,
+        auth.session.churchId
+      )
       .run();
   }
 

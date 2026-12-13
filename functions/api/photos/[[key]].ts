@@ -1,14 +1,18 @@
 import { PagesContext } from '../../types';
+import { requireAuth } from '../../_lib/security';
 
-export const onRequestGet = async ({ env, params }: PagesContext) => {
+export const onRequestGet = async ({ request, env, params }: PagesContext) => {
   if (!env.PHOTOS) {
     return new Response('R2 binding PHOTOS not configured', { status: 503 });
   }
 
+  const auth = await requireAuth(request, env);
+  if (auth.error) return auth.error;
+
   const rawKey = params.key;
   const key = Array.isArray(rawKey) ? rawKey.join('/') : rawKey;
-  if (!key) {
-    return new Response('Missing photo key', { status: 400 });
+  if (!key || key.includes('..')) {
+    return new Response('Missing or invalid photo key', { status: 400 });
   }
 
   const obj = await env.PHOTOS.get(key);

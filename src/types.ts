@@ -7,6 +7,9 @@ export interface Church {
   logo_url?: string;
   plano: ChurchPlan;
   culto_atual: string;
+  badge_color_child?: string;
+  badge_color_parent?: string;
+  badge_color_volunteer?: string;
 }
 
 export interface Family {

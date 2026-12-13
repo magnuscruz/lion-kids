@@ -5,6 +5,7 @@ import {
   Baby,
   Bell,
   CheckCircle2,
+  IdCard,
   Link2,
   Plus,
   Search,
@@ -17,6 +18,7 @@ import { formatAge } from '../utils/thermalPrint';
 import { Guardian } from '../types';
 import { useI18n } from '../i18n/I18nContext';
 import { PhotoPicker } from './PhotoPicker';
+import { BadgeData, BadgeModal } from './BadgeModal';
 
 export function ParentsView({ store }: { store: LionKidsStore }) {
   const { t } = useI18n();
@@ -33,6 +35,7 @@ export function ParentsView({ store }: { store: LionKidsStore }) {
   } = store;
 
   const [selectedFamilyId, setSelectedFamilyId] = useState(state.families[0]?.id || '');
+  const [activeBadge, setActiveBadge] = useState<BadgeData | null>(null);
   const [showAddChild, setShowAddChild] = useState(false);
   const [showLinkChild, setShowLinkChild] = useState(false);
   const [extQuery, setExtQuery] = useState('');
@@ -424,18 +427,37 @@ export function ParentsView({ store }: { store: LionKidsStore }) {
                   )}
                 </div>
 
-                {active ? (
-                  <div className="rounded-xl bg-slate-100 px-3 py-2 text-center text-xs font-bold text-slate-600">
-                    {t('activeCheckinCode')} {active.codigo_seguranca}
-                  </div>
-                ) : (
+                <div className="flex gap-2">
                   <button
-                    onClick={() => handlePreCheckin(child.id, child.data_nascimento)}
-                    className="w-full rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800"
+                    type="button"
+                    onClick={() =>
+                      setActiveBadge({
+                        id: child.id,
+                        name: child.nome,
+                        role: 'child',
+                        roleLabel: 'Criança',
+                        subtitle: suggestedRoom?.nome,
+                        qrValue: `LIONKIDS:BADGE:CHILD:${child.id}:${state.church.id}`,
+                      })
+                    }
+                    className="flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100"
                   >
-                    {t('doPreCheckin')}
+                    <IdCard className="h-3.5 w-3.5" />
+                    Crachá
                   </button>
-                )}
+                  {active ? (
+                    <div className="flex-1 rounded-xl bg-slate-100 px-3 py-2 text-center text-xs font-bold text-slate-600">
+                      {t('activeCheckinCode')} {active.codigo_seguranca}
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => handlePreCheckin(child.id, child.data_nascimento)}
+                      className="flex-1 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800"
+                    >
+                      {t('doPreCheckin')}
+                    </button>
+                  )}
+                </div>
               </div>
             );
           })}
@@ -536,19 +558,45 @@ export function ParentsView({ store }: { store: LionKidsStore }) {
                   {g.documento} • Tel: {g.telefone}
                 </p>
               </div>
-              {familyGuardians.length > 1 && (
+              <div className="flex items-center gap-1.5">
                 <button
-                  onClick={() => removeGuardian(g.id)}
-                  className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                  title="Remover autorizado"
+                  type="button"
+                  onClick={() =>
+                    setActiveBadge({
+                      id: g.id,
+                      name: g.nome,
+                      role: 'parent',
+                      roleLabel: 'Pai / Responsável',
+                      subtitle: g.documento || g.papel,
+                      qrValue: `LIONKIDS:BADGE:PARENT:${g.id}:${state.church.id}`,
+                    })
+                  }
+                  className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100"
                 >
-                  <Trash2 className="h-4 w-4" />
+                  <IdCard className="h-3.5 w-3.5" />
+                  Crachá
                 </button>
-              )}
+                {familyGuardians.length > 1 && (
+                  <button
+                    onClick={() => removeGuardian(g.id)}
+                    className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                    title="Remover autorizado"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
             </div>
           ))}
         </div>
       </section>
+      {activeBadge && (
+        <BadgeModal
+          badge={activeBadge}
+          church={state.church}
+          onClose={() => setActiveBadge(null)}
+        />
+      )}
     </div>
   );
 }

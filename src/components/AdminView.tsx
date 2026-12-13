@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { BarChart3, CheckCircle2, Download, Plus, RotateCcw, Settings, ShieldCheck, Trash2, UserCheck, Users, XCircle } from 'lucide-react';
+import { BarChart3, CheckCircle2, Download, IdCard, Plus, RotateCcw, Settings, ShieldCheck, Trash2, UserCheck, Users, XCircle } from 'lucide-react';
 import { LionKidsStore } from '../store/useLionKidsStore';
 import { useI18n } from '../i18n/I18nContext';
 import { PhotoPicker } from './PhotoPicker';
+import { BadgeData, BadgeModal } from './BadgeModal';
 
 export function AdminView({ store }: { store: LionKidsStore }) {
   const { t } = useI18n();
@@ -48,6 +49,7 @@ export function AdminView({ store }: { store: LionKidsStore }) {
     loadAccessRequests();
   };
 
+  const [activeBadge, setActiveBadge] = useState<BadgeData | null>(null);
   const [volForm, setVolForm] = useState<{
     nome: string;
     telefone: string;
@@ -360,14 +362,33 @@ export function AdminView({ store }: { store: LionKidsStore }) {
                   </p>
                 </div>
               </div>
-              {vol.papel !== 'admin' && (
+              <div className="flex items-center gap-1.5">
                 <button
-                  onClick={() => removeVolunteer(vol.id)}
-                  className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                  type="button"
+                  onClick={() =>
+                    setActiveBadge({
+                      id: vol.id,
+                      name: vol.nome,
+                      role: 'volunteer',
+                      roleLabel: vol.papel === 'admin' ? 'Administrador' : 'Voluntário',
+                      subtitle: vol.documento || vol.telefone,
+                      qrValue: `LIONKIDS:BADGE:VOLUNTEER:${vol.id}:${state.church.id}`,
+                    })
+                  }
+                  className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100"
                 >
-                  <Trash2 className="h-4 w-4" />
+                  <IdCard className="h-3.5 w-3.5" />
+                  Crachá
                 </button>
-              )}
+                {vol.papel !== 'admin' && (
+                  <button
+                    onClick={() => removeVolunteer(vol.id)}
+                    className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
             </div>
           ))}
         </div>
@@ -523,7 +544,51 @@ export function AdminView({ store }: { store: LionKidsStore }) {
             />
           </div>
         </div>
+
+        {/* Customizable Badge Colors per Role */}
+        <div className="mt-4 border-t border-slate-100 pt-4">
+          <p className="mb-2 text-xs font-bold text-slate-600">
+            Cores dos Crachás (Impressão & Digital)
+          </p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">
+              <span>Crianças</span>
+              <input
+                type="color"
+                value={state.church.badge_color_child || '#f59e0b'}
+                onChange={(e) => updateChurch({ badge_color_child: e.target.value })}
+                className="h-7 w-10 cursor-pointer rounded border-0 bg-transparent"
+              />
+            </label>
+            <label className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">
+              <span>Pais / Responsáveis</span>
+              <input
+                type="color"
+                value={state.church.badge_color_parent || '#2563eb'}
+                onChange={(e) => updateChurch({ badge_color_parent: e.target.value })}
+                className="h-7 w-10 cursor-pointer rounded border-0 bg-transparent"
+              />
+            </label>
+            <label className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">
+              <span>Voluntários</span>
+              <input
+                type="color"
+                value={state.church.badge_color_volunteer || '#059669'}
+                onChange={(e) => updateChurch({ badge_color_volunteer: e.target.value })}
+                className="h-7 w-10 cursor-pointer rounded border-0 bg-transparent"
+              />
+            </label>
+          </div>
+        </div>
       </section>
+
+      {activeBadge && (
+        <BadgeModal
+          badge={activeBadge}
+          church={state.church}
+          onClose={() => setActiveBadge(null)}
+        />
+      )}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   BellRing,
   CheckCircle2,
+  IdCard,
   LogOut,
   MessageCircle,
   Printer,
@@ -15,6 +16,7 @@ import { formatAge } from '../utils/thermalPrint';
 import { ThermalLabelModal } from './ThermalLabelModal';
 import { useI18n } from '../i18n/I18nContext';
 import { PhotoPicker } from './PhotoPicker';
+import { BadgeData, BadgeModal } from './BadgeModal';
 
 export function StaffView({ store }: { store: LionKidsStore }) {
   const { t } = useI18n();
@@ -34,6 +36,7 @@ export function StaffView({ store }: { store: LionKidsStore }) {
   const [checkoutCodeInput, setCheckoutCodeInput] = useState('');
   const [checkoutGuardian, setCheckoutGuardian] = useState('');
   const [checkoutError, setCheckoutError] = useState('');
+  const [activeBadge, setActiveBadge] = useState<BadgeData | null>(null);
   const [printTarget, setPrintTarget] = useState<{
     child: Child;
     room: Room;
@@ -341,6 +344,22 @@ export function StaffView({ store }: { store: LionKidsStore }) {
                         </button>
                       )}
                       <button
+                        onClick={() =>
+                          setActiveBadge({
+                            id: child.id,
+                            name: child.nome,
+                            role: 'child',
+                            roleLabel: 'Criança',
+                            subtitle: `${room.nome} • Cód: ${chk.codigo_seguranca}`,
+                            qrValue: `LIONKIDS:BADGE:CHILD:${child.id}:${state.church.id}`,
+                          })
+                        }
+                        className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                      >
+                        <IdCard className="h-4 w-4" />
+                        Crachá
+                      </button>
+                      <button
                         onClick={() => setPrintTarget({ child, room, checkin: chk })}
                         className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100"
                       >
@@ -493,6 +512,13 @@ export function StaffView({ store }: { store: LionKidsStore }) {
           checkin={printTarget.checkin}
           churchName={state.church.nome}
           onClose={() => setPrintTarget(null)}
+        />
+      )}
+      {activeBadge && (
+        <BadgeModal
+          badge={activeBadge}
+          church={state.church}
+          onClose={() => setActiveBadge(null)}
         />
       )}
     </div>

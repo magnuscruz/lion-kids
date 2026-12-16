@@ -7,16 +7,19 @@ import {
   LogOut,
   MessageCircle,
   Printer,
+  QrCode,
   Search,
   UserPlus,
 } from 'lucide-react';
 import { LionKidsStore } from '../store/useLionKidsStore';
 import { AlertType, Checkin, Child, Room } from '../types';
 import { formatAge } from '../utils/thermalPrint';
+import { parseLionKidsQR } from '../utils/qrParser';
 import { ThermalLabelModal } from './ThermalLabelModal';
 import { useI18n } from '../i18n/I18nContext';
 import { PhotoPicker } from './PhotoPicker';
 import { BadgeData, BadgeModal } from './BadgeModal';
+import { QrScannerModal } from './QrScannerModal';
 
 export function StaffView({ store }: { store: LionKidsStore }) {
   const { t } = useI18n();
@@ -37,6 +40,8 @@ export function StaffView({ store }: { store: LionKidsStore }) {
   const [checkoutGuardian, setCheckoutGuardian] = useState('');
   const [checkoutError, setCheckoutError] = useState('');
   const [activeBadge, setActiveBadge] = useState<BadgeData | null>(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [scanFeedback, setScanFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [printTarget, setPrintTarget] = useState<{
     child: Child;
     room: Room;
@@ -112,10 +117,105 @@ export function StaffView({ store }: { store: LionKidsStore }) {
     setTab('portaria');
   };
 
+  const handleQrScan = (raw: string) => {
+    setScannerOpen(false);
+    const parsed = parseLionKidsQR(raw);
+    if (!parsed) {
+      setScanFeedback({ type: 'err', text: `QR não reconhecido: "${raw.slice(0, 40)}"` });
+      return;
+    }
+
+    if (parsed.type === 'checkin' || parsed.type === 'code') {
+      const match = activeCheckins.find(
+        (c) =>
+          (parsed.type === 'checkin' && c.id === parsed.checkinId) ||
+          c.codigo_seguranca.toUpperCase() === parsed.code.toUpperCase()
+      );
+      if (!match) {
+        setScanFeedback({ type: 'err', text: `Nenhum check-in ativo encontrado para o código ${parsed.code}.` });
+        return;
+      }
+      const child = state.children.find((c) => c.id === match.child_id);
+      setTab('portaria');
+      setSearch(match.codigo_seguranca);
+      if (match.status === 'em_sala') {
+        setCheckoutModal(match);
+        setCheckoutCodeInput(match.codigo_seguranca);
+        setCheckoutError('');
+        setScanFeedback({ type: 'ok', text: `Etiqueta lida: ${child?.nome || match.codigo_seguranca} — pronto para checkout.` });
+      } else {
+        setScanFeedback({ type: 'ok', text: `Pré-check-in localizado: ${child?.nome || match.codigo_seguranca} (${match.codigo_seguranca}).` });
+      }
+      return;
+    }
+
+    if (parsed.type === 'badge') {
+      if (parsed.role === 'CHILD') {
+        const child = state.children.find((c) => c.id === parsed.entityId);
+        if (!child) {
+          setScanFeedback({ type: 'err', text: 'Crachá de criança não encontrado nesta igreja.' });
+          return;
+        }
+        const active = activeCheckins.find((c) => c.child_id === child.id);
+        setTab('portaria');
+        setSearch(child.nome);
+        setScanFeedback({
+          type: 'ok',
+          text: active
+            ? `Crachá lido: ${child.nome} (Código ativo: ${active.codigo_seguranca})`
+            : `Crachá lido: ${child.nome} (sem check-in ativo no momento).`,
+        });
+        return;
+      }
+
+      if (parsed.role === 'PARENT') {
+        const guardian = state.guardians.find((g) => g.id === parsed.entityId);
+        if (!guardian) {
+          setScanFeedback({ type: 'err', text: 'Crachá de responsável não encontrado nesta igreja.' });
+          return;
+        }
+        const familyChildren = state.children.filter((c) => c.family_id === guardian.family_id);
+        const active = activeCheckins.find((chk) => familyChildren.some((c) => c.id === chk.child_id));
+        setTab('portaria');
+        if (active) {
+          const child = familyChildren.find((c) => c.id === active.child_id);
+          setSearch(active.codigo_seguranca);
+          setCheckoutGuardian(guardian.nome);
+          if (active.status === 'em_sala') {
+            setCheckoutModal(active);
+            setCheckoutCodeInput(active.codigo_seguranca);
+            setCheckoutError('');
+          }
+          setScanFeedback({
+            type: 'ok',
+            text: `Responsável verificado: ${guardian.nome} • Criança: ${child?.nome || ''} (${active.codigo_seguranca})`,
+          });
+        } else {
+          setScanFeedback({ type: 'ok', text: `Responsável verificado: ${guardian.nome} (sem crianças em sala).` });
+        }
+        return;
+      }
+
+      if (parsed.role === 'VOLUNTEER') {
+        const vol = state.volunteers.find((v) => v.id === parsed.entityId);
+        setScanFeedback(
+          vol
+            ? { type: 'ok', text: `Crachá de voluntário validado: ${vol.nome} (${vol.papel}).` }
+            : { type: 'err', text: 'Crachá de voluntário não encontrado nesta igreja.' }
+        );
+      }
+    }
+  };
+
   const handleConfirmCheckout = (e: React.FormEvent) => {
     e.preventDefault();
     if (!checkoutModal) return;
-    if (checkoutCodeInput.trim().toUpperCase() !== checkoutModal.codigo_seguranca.toUpperCase()) {
+    const parsed = parseLionKidsQR(checkoutCodeInput);
+    const normalizedCode =
+      parsed && (parsed.type === 'checkin' || parsed.type === 'code')
+        ? parsed.code
+        : checkoutCodeInput.trim().toUpperCase();
+    if (normalizedCode !== checkoutModal.codigo_seguranca.toUpperCase()) {
       setCheckoutError('Código de segurança inválido! Confira o comprovante dos pais.');
       return;
     }
@@ -136,7 +236,16 @@ export function StaffView({ store }: { store: LionKidsStore }) {
           </p>
           <p className="text-sm text-slate-700">{t('staffBannerDesc')}</p>
         </div>
-        <div className="flex gap-1.5 rounded-xl bg-white p-1 shadow-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setScannerOpen(true)}
+            className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700"
+          >
+            <QrCode className="h-4 w-4" />
+            Ler QR
+          </button>
+          <div className="flex gap-1.5 rounded-xl bg-white p-1 shadow-xs">
           {(
             [
               ['portaria', t('subtabGate')],
@@ -158,6 +267,26 @@ export function StaffView({ store }: { store: LionKidsStore }) {
           ))}
         </div>
       </div>
+      </div>
+
+      {scanFeedback && (
+        <div
+          className={`flex items-center justify-between rounded-xl border px-4 py-2.5 text-xs font-semibold ${
+            scanFeedback.type === 'ok'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-rose-200 bg-rose-50 text-rose-800'
+          }`}
+        >
+          <span>{scanFeedback.text}</span>
+          <button
+            type="button"
+            onClick={() => setScanFeedback(null)}
+            className="ml-3 text-[11px] font-bold underline"
+          >
+            Fechar
+          </button>
+        </div>
+      )}
 
       {/* Quick Visitor Mode */}
       {tab === 'visitante' && (
@@ -519,6 +648,12 @@ export function StaffView({ store }: { store: LionKidsStore }) {
           badge={activeBadge}
           church={state.church}
           onClose={() => setActiveBadge(null)}
+        />
+      )}
+      {scannerOpen && (
+        <QrScannerModal
+          onScan={handleQrScan}
+          onClose={() => setScannerOpen(false)}
         />
       )}
     </div>

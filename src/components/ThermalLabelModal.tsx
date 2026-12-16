@@ -42,11 +42,18 @@ export function ThermalLabelModal({
   };
 
   const handleBluetoothPrint = async () => {
+    type BtChar = {
+      properties?: { write?: boolean; writeWithoutResponse?: boolean };
+      writeValue?: (data: BufferSource) => Promise<void>;
+      writeValueWithoutResponse?: (data: BufferSource) => Promise<void>;
+    };
+    type BtService = { getCharacteristics: () => Promise<BtChar[]> };
+    type BtServer = { getPrimaryServices: () => Promise<BtService[]>; disconnect?: () => void };
     const nav = navigator as Navigator & {
       bluetooth?: {
         requestDevice: (opts: { acceptAllDevices: boolean; optionalServices?: string[] }) => Promise<{
           name?: string;
-          gatt?: { connect: () => Promise<unknown> };
+          gatt?: { connect: () => Promise<BtServer> };
         }>;
       };
     };
@@ -56,15 +63,61 @@ export function ThermalLabelModal({
       return;
     }
 
+    const THERMAL_SERVICES = [
+      '000018f0-0000-1000-8000-00805f9b34fb',
+      'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+      '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+    ];
+
     try {
       setBtStatus('Procurando impressora térmica Bluetooth...');
       const device = await nav.bluetooth.requestDevice({
         acceptAllDevices: true,
-        optionalServices: ['000018f0-0000-1000-8000-00805f9b34fb'],
+        optionalServices: THERMAL_SERVICES,
       });
-      setBtStatus(`Conectado a ${device.name || 'Impressora'} — pronto para envio ZPL/ESC-POS.`);
+
+      if (!device.gatt) {
+        setBtStatus('Dispositivo não suporta GATT. Use Imprimir ou Baixar ZPL.');
+        return;
+      }
+
+      setBtStatus(`Conectando a ${device.name || 'Impressora'}...`);
+      const server = await device.gatt.connect();
+      const services = await server.getPrimaryServices();
+
+      let writableChar: BtChar | null = null;
+      for (const svc of services) {
+        const chars = await svc.getCharacteristics();
+        const found = chars.find(
+          (c) => c.properties?.writeWithoutResponse || c.properties?.write
+        );
+        if (found) {
+          writableChar = found;
+          break;
+        }
+      }
+
+      if (!writableChar) {
+        server.disconnect?.();
+        setBtStatus('Nenhuma característica de escrita GATT encontrada na impressora. Use Baixar ZPL.');
+        return;
+      }
+
+      const bytes = new TextEncoder().encode(zpl + '\n');
+      const CHUNK_SIZE = 180;
+      for (let offset = 0; offset < bytes.length; offset += CHUNK_SIZE) {
+        const chunk = bytes.slice(offset, offset + CHUNK_SIZE);
+        if (writableChar.writeValueWithoutResponse && writableChar.properties?.writeWithoutResponse) {
+          await writableChar.writeValueWithoutResponse(chunk);
+        } else if (writableChar.writeValue) {
+          await writableChar.writeValue(chunk);
+        }
+      }
+
+      server.disconnect?.();
+      setBtStatus(`Etiqueta enviada com sucesso para ${device.name || 'Impressora'}!`);
     } catch {
-      setBtStatus('Pareamento cancelado ou nenhuma impressora selecionada.');
+      setBtStatus('Pareamento cancelado ou falha ao enviar para a impressora Bluetooth.');
     }
   };
 

@@ -5,6 +5,7 @@ import { ParentsView } from './components/ParentsView';
 import { StaffView } from './components/StaffView';
 import { AdminView } from './components/AdminView';
 import { LoginView } from './components/LoginView';
+import { LandingView } from './components/LandingView';
 import { ProfileModal } from './components/ProfileModal';
 import { useI18n } from './i18n/I18nContext';
 import { LOCALE_LABELS, Locale } from './i18n/translations';
@@ -42,6 +43,9 @@ export function App() {
   const [activeTab, setActiveTab] = useState<ModuleTab>(
     session ? defaultTabForRole(session.role) : 'pais'
   );
+  const [showLogin, setShowLogin] = useState<boolean>(
+    () => window.location.hash === '#login' || new URLSearchParams(window.location.search).get('login') === '1'
+  );
   const [showProfile, setShowProfile] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [notifPermission, setNotifPermission] = useState<NotificationPermission>(
@@ -64,13 +68,31 @@ export function App() {
   };
 
   const handleLogout = () => {
+    fetch('/api/auth', { method: 'DELETE' }).catch(() => {});
     sessionStorage.removeItem(SESSION_KEY);
     setSession(null);
+    setShowLogin(true);
   };
 
-  // Gate: do not render any church data before login
+  // Gate: show SEO landing page or login before any church data
   if (!session) {
-    return <LoginView onLogin={handleLogin} />;
+    if (!showLogin) {
+      return <LandingView onOpenLogin={() => setShowLogin(true)} />;
+    }
+    return (
+      <div>
+        <div className="bg-slate-900 px-4 py-2 text-center">
+          <button
+            type="button"
+            onClick={() => setShowLogin(false)}
+            className="text-xs font-semibold text-slate-300 hover:text-white"
+          >
+            ← Voltar à página inicial (lionkidsapp.eu)
+          </button>
+        </div>
+        <LoginView onLogin={handleLogin} />
+      </div>
+    );
   }
 
   const unreadAlertsCount = store.state.alerts.filter((a) => !a.lido).length;

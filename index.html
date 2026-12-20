@@ -1,18 +1,121 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Lion Kids — Sistema de Check-in e Segurança para Ministério Infantil de Igrejas</title>
+    <meta
+      name="description"
+      content="Lion Kids é o sistema PWA de check-in infantil para igrejas: etiquetas térmicas com QR Code, crachás digitais, controle de alergias, alertas em tempo real para pais e gestão multi-igreja."
+    />
+    <meta
+      name="keywords"
+      content="ministério infantil, check-in infantil igreja, app igreja kids, etiquetas térmicas igreja, segurança infantil igreja, crachá qr code igreja, church kids check-in, lion kids"
+    />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <meta name="author" content="Lion Kids" />
+    <link rel="canonical" href="https://lionkidsapp.eu/" />
+
+    <!-- Open Graph / WhatsApp / Facebook / LinkedIn -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Lion Kids" />
+    <meta property="og:url" content="https://lionkidsapp.eu/" />
+    <meta
+      property="og:title"
+      content="Lion Kids — Check-in, Etiquetas Térmicas e Segurança para Ministério Infantil"
+    />
+    <meta
+      property="og:description"
+      content="Proteja as crianças da sua igreja com check-in rápido por QR Code, etiquetas térmicas (ZPL/Bluetooth), crachás sem foto, alertas aos pais e gestão multi-igreja."
+    />
+    <meta property="og:image" content="https://lionkidsapp.eu/og-image.svg" />
+    <meta property="og:locale" content="pt_PT" />
+    <meta property="og:locale:alternate" content="pt_BR" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:locale:alternate" content="es_ES" />
+
+    <!-- Twitter / X -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Lion Kids — Sistema de Check-in para Ministério Infantil" />
+    <meta
+      name="twitter:description"
+      content="Check-in infantil seguro com QR Code, etiquetas térmicas, crachás digitais e alertas em tempo real para pais."
+    />
+    <meta name="twitter:image" content="https://lionkidsapp.eu/og-image.svg" />
+
+    <!-- PWA -->
     <meta name="theme-color" content="#f59e0b" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Lion Kids" />
-    <title>Lion Kids — Casa do Leão Coimbra</title>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <!-- Structured Data (JSON-LD) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "SoftwareApplication",
+            "name": "Lion Kids",
+            "url": "https://lionkidsapp.eu/",
+            "applicationCategory": "BusinessApplication",
+            "operatingSystem": "Web, iOS, Android, Windows, macOS",
+            "inLanguage": ["pt", "en", "es"],
+            "description": "Sistema PWA de check-in, etiquetas térmicas com QR Code, crachás digitais e segurança para ministérios infantis de igrejas.",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "EUR"
+            },
+            "featureList": [
+              "Check-in e Check-out com código de segurança e QR Code",
+              "Impressão de etiquetas térmicas 60x40mm (Browser, ZPL e Bluetooth)",
+              "Crachás oficiais digitais e imprimíveis sem foto",
+              "Registro de alergias e observações médicas",
+              "Alertas em tempo real para pais e responsáveis",
+              "Gestão multi-igreja e controle de salas por faixa etária"
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "O que é o Lion Kids?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "O Lion Kids é uma aplicação web instalável (PWA) criada para gerir a segurança e o check-in do ministério infantil em igrejas, com etiquetas térmicas, leitura de QR Code e alertas para pais."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Funciona com impressoras térmicas de etiquetas?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Sim. O Lion Kids suporta impressão direta pelo navegador (60x40mm), exportação em ZPL para impressoras Zebra/térmicas 203 DPI e envio direto via Web Bluetooth GATT."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
   <body class="bg-slate-50 text-slate-900 antialiased">
     <div id="root"></div>
+    <noscript>
+      <main style="max-width: 720px; margin: 40px auto; padding: 24px; font-family: sans-serif;">
+        <h1>Lion Kids — Sistema de Check-in e Segurança para Ministério Infantil</h1>
+        <p>
+          O Lion Kids ajuda igrejas a gerir o ministério infantil com segurança: pré-check-in pelos pais,
+          etiquetas térmicas com QR Code e alertas de alergias, crachás digitais para crianças, pais e
+          voluntários, leitura por câmara ou pistola USB e notificações em tempo real.
+        </p>
+        <p>Ative o JavaScript para utilizar a aplicação em <a href="https://lionkidsapp.eu/">lionkidsapp.eu</a>.</p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

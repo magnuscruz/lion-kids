@@ -40,6 +40,7 @@ const LANDING_COPY: Record<
     faqTitle: string;
     faqs: Array<{ q: string; a: string }>;
     footerRights: string;
+    footerDevelopedBy: string;
     footerCta: string;
   }
 > = {
@@ -122,6 +123,7 @@ const LANDING_COPY: Record<
       },
     ],
     footerRights: 'Gestão e Segurança para Ministério Infantil.',
+    footerDevelopedBy: 'Desenvolvido por',
     footerCta: 'Entrar / Solicitar Acesso →',
   },
   en: {
@@ -203,6 +205,7 @@ const LANDING_COPY: Record<
       },
     ],
     footerRights: 'Kids Ministry Check-in & Safety.',
+    footerDevelopedBy: 'Developed by',
     footerCta: 'Sign In / Request Access →',
   },
   es: {
@@ -284,6 +287,7 @@ const LANDING_COPY: Record<
       },
     ],
     footerRights: 'Gestión y Seguridad para Ministerio Infantil.',
+    footerDevelopedBy: 'Desarrollado por',
     footerCta: 'Entrar / Solicitar Acceso →',
   },
 };
@@ -464,16 +468,21 @@ export function LandingView({ onOpenLogin }: LandingViewProps) {
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-slate-200 bg-white py-8">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs text-slate-500 sm:flex-row sm:px-6">
-          <p>
-            © {new Date().getFullYear()} <strong>Lion Kids</strong> (lionkidsapp.eu) —{' '}
-            {copy.footerRights}
-          </p>
+      <footer className="border-t border-slate-200 bg-slate-900 py-8 text-slate-300">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs sm:flex-row sm:px-6">
+          <div className="flex flex-col items-center gap-1 sm:items-start">
+            <p>
+              © {new Date().getFullYear()} <strong className="text-white">Lion Kids</strong>{' '}
+              (lionkidsapp.eu) — {copy.footerRights}
+            </p>
+            <p className="text-slate-400">
+              {copy.footerDevelopedBy} <strong className="font-bold text-white">TI.ComPropósito</strong>
+            </p>
+          </div>
           <button
             type="button"
             onClick={onOpenLogin}
-            className="font-bold text-amber-600 hover:text-amber-700"
+            className="font-bold text-amber-400 hover:text-amber-300"
           >
             {copy.footerCta}
           </button>
